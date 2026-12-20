@@ -7,15 +7,22 @@ export interface Toast {
   tone: ToastTone
 }
 
-const toasts = useState<Toast[]>('toasts', () => [])
 let nextId = 1
 
-/** File de toasts globale (max 4, auto-dismiss 4,2 s) — pattern Plume. */
+/**
+ * File de toasts globale (max 4, auto-dismiss 4,2 s) — pattern Plume.
+ * Le useState est créé DANS la fonction : les composables qui dépendent du
+ * contexte Nuxt ne doivent jamais être appelés au niveau module (erreur SSR).
+ */
 export function useToast() {
+  const toasts = useState<Toast[]>('toasts', () => [])
+
   function push(title: string, body?: string, tone: ToastTone = 'ok') {
     const id = nextId++
     toasts.value = [...toasts.value.slice(-3), { id, title, body, tone }]
-    setTimeout(() => dismiss(id), 4200)
+    if (import.meta.client) {
+      setTimeout(() => dismiss(id), 4200)
+    }
   }
 
   function dismiss(id: number) {
