@@ -3,18 +3,22 @@
 > Source de vérité : `CAHIER-DES-CHARGES-ORIGINAL.md` (Dr KOTIN Wesmer — cabinet
 > unique, Bénin, gynéco-obstétrique, soins à domicile, 7 profils, XOF).
 > Conformité globale au 2026-12-20 : **≈ 25 %** — voir `CONFORMITE.md`.
+> **Décisions D1-D4 verrouillées le 2026-12-20** — voir `DECISIONS.md` :
+> TypeScript conservé · composants maison (pas de PrimeVue) · site public de
+> réservation conservé · documents via abstraction de stockage (R2 recommandé,
+> driver local en dev, choix final à valider par le client).
 >
 > Légende : `[x]` fait · `[~]` partiel à finir · `[ ]` à faire · `[D]` décision client
 > requise avant exécution.
 
 ---
 
-## Phase 0 — Décisions à verrouiller AVANT de coder (blocant la suite)
+## Phase 0 — Décisions ✅ VERROUILLÉES (registre : `DECISIONS.md`)
 
-- [D] TypeScript vs « Nuxt.js avec JavaScript » : garder TypeScript (sur-ensemble) — recommandé, faire valider.
-- [D] PrimeVue (§5.1) vs composants maison actuels (design Carrelfolio + TipTap + drag&drop) — recommandé : garder les maison, évaluer PrimeVue pour les gros tableaux de rapports.
-- [D] Site public de réservation déjà construit (hors périmètre V1) : masquer ou conserver comme vitrine.
-- [D] Choix du stockage privé des documents (§5.1) : S3-compatible (Cloudflare R2 / AWS) — à valider avec les exigences APDP.
+- [x] **D1** Langage : TypeScript conservé (sur-ensemble de JavaScript — à faire valider au client en recette).
+- [x] **D2** Interface : composants maison (pas de PrimeVue). PrimeVue réévalué uniquement si besoin aux rapports (module 10).
+- [x] **D3** Site public de réservation : conservé comme vitrine du cabinet ; l'interne reste l'outil principal ; registre cabinet = référence (patients avec OU sans compte).
+- [x] **D4** Stockage documents : abstraction `server/utils/storage.ts` immédiate (driver `local` en dev, driver `s3` en prod) ; **Cloudflare R2 recommandé** (egress gratuit, URLs signées) — proposition à faire valider par le client avant données réelles.
 - [ ] Valider avec le client les 7 profils et leurs permissions exactes (matrice `PERMISSIONS.md` à reprendre).
 
 ## Phase 1 — Cadrage ✅ (presque terminé)
@@ -103,9 +107,10 @@
 - [ ] Rubrique 7 Documents médicaux.
 
 ### Documents médicaux
-- [ ] Choix du stockage privé [D] + client d'upload (contrôle MIME, taille, nom) + URLs signées à durée courte.
-- [ ] Table `documents` (métadonnées + lien patient/consultation/grossesse) + droits d'accès par rôle.
-- [ ] Upload/consultation/téléchargement sécurisé dans la rubrique 7.
+- [ ] Abstraction `server/utils/storage.ts` (D4) : driver `local` (dev : `.data/documents` hors git) + driver `s3` (prod : R2 recommandé — voir `DECISIONS.md`) ; contrôle MIME (PDF/JPEG/PNG), taille max, nom normalisé.
+- [ ] Table `documents` : métadonnées uniquement (type : PDF/image/résultat bio/écho/ordonnance/CR, patient, consultation/épisode de grossesse optionnels, référence stockage, auteur, date) + droits d'accès par rôle.
+- [ ] Upload API (secrétaire + médecins) et téléchargement via stream serveur vérifié ou URL signée courte.
+- [ ] UI rubrique 7 du dossier : liste, ajout, consultation, téléchargement.
 
 ## Phase 6 — Activités médicales (modules 4 + 5 + 6)
 

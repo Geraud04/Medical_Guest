@@ -31,14 +31,15 @@ pas dans la conformité V1.
 **Calcul pondéré** : (8×20 + 7×90 + 10×75 + 15×20 + 22×8 + 12×0 + 7×0 + 10×15 + 6×20 + 3×40) / 100
 = (1,6 + 6,3 + 7,5 + 3,0 + 1,76 + 0 + 0 + 1,5 + 1,2 + 1,2) = **24,1 % ≈ 25 %**
 
-## Écarts techniques à faire valider par le client
+## Écarts techniques — RÉSOLUS le 2026-12-20 (registre : `DECISIONS.md`)
 
-| Écart | Cahier des charges | Réalisé | Recommandation |
-|---|---|---|---|
-| Langage | « Nuxt.js avec JavaScript » | **TypeScript** (sur-ensemble de JS) | Garder TS : même exécution, moins d'erreurs, exigence 4.3 « validation » renforcée. Faire valider. |
-| Bibliothèque UI | « Vue.js, Tailwind CSS **et PrimeVue** » | Tailwind CSS + composants maison (design Carrelfolio) + TipTap + vue-draggable-plus | Garder les composants maison (cohérence visuelle, déjà testés) OU introduire PrimeVue pour les tableaux/formulaires complexes. Décision client. |
-| Réservation en ligne publique | Non demandée en V1 | Construite (accueil public, /prendre-rendez-vous, FedaPay, Brevo, Jitsi) | Options : (a) masquer en attendant l'évolutivité « paiements électroniques / téléconsultation avancée », (b) garder comme vitrine du cabinet. Décision client. |
-| Devise | XOF | XOF dans les tables de paiement | Généraliser le format XOF partout (comptabilité) |
+| Écart | Cahier des charges | Décision prise |
+|---|---|---|
+| Langage | « Nuxt.js avec JavaScript » | **D1 : TypeScript conservé** (sur-ensemble de JS) — à faire valider au client en recette |
+| Bibliothèque UI | « Vue.js, Tailwind CSS et PrimeVue » | **D2 : composants maison** (Tailwind + design Carrelfolio + TipTap + vue-draggable-plus) ; PrimeVue réévalué seulement aux rapports |
+| Réservation en ligne publique | Non demandée en V1 | **D3 : conservée** comme vitrine du cabinet ; l'interne reste l'outil principal ; le registre patients reste la référence (patients avec ou sans compte) |
+| Stockage documents | « stockage privé séparé de la base » | **D4 : abstraction de stockage immédiate** (driver local en dev, driver S3 en prod) ; **Cloudflare R2 recommandé**, choix final à valider par le client (propositions comparées dans `DECISIONS.md`) |
+| Devise | XOF | À généraliser (comptabilité module 9) |
 
 ## Ce qui compte HORS périmètre V1 mais déjà produit (valeur pour section 11 « Évolutivité »)
 
