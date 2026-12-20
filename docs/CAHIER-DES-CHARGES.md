@@ -1,9 +1,12 @@
 # Cahier des charges — Medical Guest
 
-> Version 1.0 — consolidée le 2026-12-20. Ce document répond aux questions ouvertes de
-> `docs/QUESTIONS.md` par des décisions par défaut raisonnables, clairement identifiées.
-> Toute décision peut être ajustée par le responsable du projet ; le reste du document
-> reste valable.
+> Version 1.1 — consolidée le 2026-12-20, decisions validées par le responsable projet.
+> Ce document répond aux questions ouvertes de `docs/QUESTIONS.md`. Toute décision peut
+> être ajustée ; le reste du document reste valable.
+>
+> **Décisions validées** : base **PostgreSQL Neon**, paiements **FedaPay** dès la V1
+> (pas Stripe), e-mails **Brevo**, téléconsultation **dès la V1**, déploiement
+> **Vercel**.
 
 ## 1. Présentation générale
 
@@ -24,31 +27,28 @@ administrateurs de la plateforme.
 
 | Domaine | Contenu |
 |---|---|
-| Comptes & authentification | Inscription patient, connexion/déconnexion, vérification e-mail, réinitialisation mot de passe, sessions expirables, rôles, comptes internes (médecin, personnel, admin), désactivation de compte |
+| Comptes & authentification | Inscription patient, connexion/déconnexion, vérification e-mail, réinitialisation mot de passe, sessions expirables, rôles, comptes internes (médecin, personnel, admin), désactivation de compte, A2F TOTP pour comptes internes |
 | Patients | Fiche patient, coordonnées, personnes de confiance, historique de rendez-vous, recherche paginée/filtrée (personnel/admin) |
 | Prise de rendez-vous | Recherche par spécialité/professionnel/lieu, créneaux temps réel, motifs de consultation, réservation, annulation avec délai, report, gestion par le personnel au nom du patient |
 | Agenda médecin | Horaires hebdomadaires récurrents, indisponibilités, congés, durées par type de consultation, vues jour/semaine/mois |
-| Notifications | E-mails : confirmation, rappel J-1, annulation, report ; journal d'envoi ; préférences patient |
+| Paiement | **FedaPay** dès la V1 : session de paiement, webhook unique idempotent, réconciliation périodique, reçus |
+| Téléconsultation | Salle **Jitsi** par rendez-vous, accès réservé aux participants, mode présentiel/visio au choix |
+| Notifications | E-mails **Brevo** : confirmation, rappel J-1, annulation, report ; journal d'envoi ; préférences patient |
 | Administration | Tableau de bord, gestion utilisateurs/rôles, médecins, lieux, spécialités, motifs, paramètres, statistiques, journaux d'audit |
 | Conformité | RGPD : consentement, mentions légales, politique de confidentialité, export et suppression des données, journal d'accès |
-| Sécurité | Sessions chiffrées, hachage de mots de passe, limitation de débit, en-têtes HTTP de sécurité, validation systématique des entrées, journal d'audit |
+| Sécurité | Sessions chiffrées, hachage de mots de passe, limitation de débit persistante, en-têtes HTTP de sécurité (CSP, HSTS), validation systématique des entrées, journal d'audit |
 
-### 2.2 Hors périmètre V1 (structure prête, activation V2)
+### 2.2 Reportés en V2 (structure prête)
 
-- **Paiement en ligne** : non facturé en V1. Modèle de données et structure d'API
-  prévus (tables `payments`, hooks idempotents) pour brancher Stripe en V2 après
-  validation légale et comptable.
-- **Téléconsultation** : non livrée en V1. Le champ `mode` (présentiel/visio) existe
-  dès la V1 dans le modèle de rendez-vous ; la salle de visioconférence sera branchée
-  en V2 (Jitsi ou équivalent).
-- **SMS et notifications push** : interface d'envoi abstraite (`sendEmail`/`sendSms`),
-  SMS désactivé faute de fournisseur validé ; activation = configuration d'une clé API.
+- **SMS et notifications push** : Brevo couvre aussi le SMS ; activation = ajout de la
+  clé et ouverture du paramètre. Interface d'envoi abstraite dès la V1.
 - **Dossier médical étendu** : V1 limitée au motif, aux notes de consultation (rédigées
   par le médecin uniquement) et à l'historique. Ordonnances, examens et documents
   médicaux : V2.
 - **Synchronisation calendriers externes** (Google Agenda/Outlook) : V2, clés prévues
   dans `API_KEYS.md`.
 - **Multilingue** : structure prête, contenus V1 en français uniquement.
+- **Liste d'attente et RDV récurrents** : V2.
 
 ### 2.3 Règles de réservation (décisions par défaut)
 
@@ -107,34 +107,43 @@ Détail complet : `server/database/schema.ts` (source de vérité) et
 ## 5. Architecture technique
 
 - **Framework** : Nuxt 4 (TypeScript strict), rendu SSR, API serveur Nitro.
-- **Base de données** : SQLite en développement et pour les petits déploiements,
-  **Drizzle ORM** avec requêtes écrites dans un dialecte portable (migration PostgreSQL
-  sans réécriture applicative). Migrations versionnées dans `drizzle/`.
-- **Sessions** : cookies chiffrés (secret `NUXT_SESSION_PASSWORD` 32+ caractères),
-  httpOnly, SameSite=Lax, secure en production.
+- **Base de données** : **PostgreSQL Neon** (serverless) via **Drizzle ORM** et le
+  driver `postgres` (postgres-js) — `ssl: 'require'`, pool borné, `prepare: false`
+  (compatibilité Neon), connexion singleton avec garde 503 si non configurée
+  (pattern éprouvé de Carrelfolio). Migrations SQL idempotentes versionnées dans
+  `drizzle/`.
+- **Sessions** : JWT HS256 signé (secret `NUXT_SESSION_PASSWORD` 32+ caractères)
+  en cookie httpOnly + SameSite=Lax + secure, **cookie CSRF en double soumission**
+  vérifié sur toute mutation, **rechargement de l'utilisateur depuis la base à chaque
+  requête** (révocation immédiate à la désactivation).
+- **Mots de passe** : bcryptjs coût 12 (portable Vercel/serverless).
 - **Validation** : schémas zod sur **toutes** les entrées API (body, query, params).
-- **UI** : composants maison accessibles, Tailwind CSS, design system dérivé des
-  projets de référence (voir section 9).
+- **UI** : composants maison accessibles, Tailwind CSS, design system dérivé du kit
+  UI de Plume d'Ombres adapté au thème médical clair (voir section 9).
 - **Tests** : Vitest — unitaires sur les règles métier (génération de créneaux,
   anti-collision, permissions), composants clés, parcours critiques.
-- **Déploiement** : Node 20+/VPS ou Docker (Dockerfile fourni), HTTPS obligatoire,
-  variables d'environnement selon `docs/API_KEYS.md`.
+- **Déploiement** : **Vercel** (preset Nitro Vercel), rappels planifiés via
+  `vercel.json` cron + secret `CRON_SECRET`, variables selon `docs/API_KEYS.md`.
 
-## 6. Notifications (V1 : e-mail)
+## 6. Notifications (V1 : e-mail Brevo)
 
 | Événement | Modèle | Destinataires |
 |---|---|---|
 | RDV réservé | `confirmation` | Patient (+ médecin : récap quotidien) |
-| Rappel | `reminder-24h` | Patient, à J-1 (tâche planifiée) |
+| Rappel | `reminder-24h` | Patient, à J-1 (cron Vercel quotidien) |
 | Annulation | `cancellation` | Patient + médecin |
 | Report | `rescheduled` | Patient + médecin |
 | RDV terminé / absent | `status-change` | Patient |
 | Vérification e-mail / reset | `account` | Utilisateur concerné |
+| Reçu de paiement | `payment-receipt` | Patient |
 
-- Fournisseur : SMTP générique ou Resend, sélectionné par variable d'environnement.
-  **Sans fournisseur configuré** : mode « capture » — les e-mails sont journalisés en
-  base (visible par l'admin) et l'application reste pleinement fonctionnelle.
+- Fournisseur : **Brevo** (API transactionnelle, clé `BREVO_API_KEY`).
+  **Sans clé configurée** : mode « capture » — les e-mails sont journalisés en base
+  (visible par l'admin) et l'application reste pleinement fonctionnelle.
 - Journalisation : table `notifications_log` (destinataire, modèle, statut, erreur).
+- Leçons du tunnel de paiement Plume d'Ombres appliquées : webhook de paiement
+  **unique**, réconciliation périodique des paiements en attente, messages d'erreur
+  génériques si le fournisseur tombe.
 - Limites : 1 e-mail par événement (pas de relance marketing), désactivation possible
   par le patient pour les rappels uniquement (les confirmations restent obligatoires).
 
@@ -167,8 +176,9 @@ Détail complet : `server/database/schema.ts` (source de vérité) et
 | Injection SQL | Drizzle ORM paramétré exclusivement, zéro SQL concaténé |
 | XSS | Échappement Vue par défaut, CSP stricte, sanitisation des notes riches |
 | CSRF | SameSite + vérification d'origine sur mutations, double soumission pour formulaires sensibles |
-| Abus/bots | Cloudflare Turnstile optionnel sur inscription/contact (clés dans `API_KEYS.md`) |
+| Abus/bots | Cloudflare Turnstile optionnel sur inscription/contact (clés dans `API_KEYS.md`) + honeypot |
 | Élévation de privilèges | Middleware de rôle côté serveur sur chaque route API + côté page, tests dédiés |
+| Falsification webhook paiement | Vérification de la signature FedaPay, webhook unique idempotent, réconciliation |
 | Fuite de clés | Secrets uniquement en variables d'environnement, jamais côté client |
 | Régression | Revue de sécurité avant mise en ligne (checklist livrée) |
 
@@ -193,16 +203,20 @@ En-têtes HTTP : CSP, HSTS, X-Content-Type-Options, Referrer-Policy, Permissions
 
 ## 10. Infrastructure et exploitation
 
-- **Hébergement** : VPS/Docker Node (données chiffrées au repos recommandé, sauvegardes
-  quotidiennes chiffrées, restauration testée). Les données de santé doivent rester sur
-  un territoire conforme à la réglementation du client (par défaut : UE).
-- **Environnements** : `dev` local (SQLite, e-mails capturés), `staging` (recette),
-  `production`.
-- **Sauvegardes** : dump quotidien automatique + rétention 30 jours ; procédure de
-  restauration documentée et testée avant la mise en production.
-- **Surveillance** : Sentry (optionnel) + journaux applicatifs structurés + alertes
-  disque/service.
-- **Retour arrière** : déploiement par images versionnées ; rollback documenté.
+- **Hébergement** : **Vercel** (application) + **Neon** (PostgreSQL, branche `main`
+  production, branche `dev` développement — Neon fournit le branching natif).
+  Sauvegardes gérées par Neon ( PITR selon plan) ; dump périodique additionnel
+  recommandé avant chaque release majeure.
+- **Environnements** : `dev` local (branche Neon `dev`, e-mails capturés),
+  `production` (branche `main`).
+- **Rappels planifiés** : cron Vercel quotidien appelant `/api/cron/reminders` protégé
+  par `CRON_SECRET` (envoie les rappels J-1, réconcilie les paiements FedaPay en
+  attente, purge les jetons expirés).
+- **Surveillance** : Sentry (optionnel) + journaux applicatifs structurés + journal
+  d'audit en base.
+- **Retour arrière** : déploiement par versions Git taggées ; rollback Vercel en un
+  clic ; migrations SQL idempotentes et additives uniquement (jamais de DROP de
+  données).
 
 ## 11. Planning et validation
 
