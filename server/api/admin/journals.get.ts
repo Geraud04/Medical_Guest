@@ -2,7 +2,7 @@ import { desc, eq, and, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getQuery } from 'h3'
 import { parseBody } from '../../utils/parse'
-import { requirePersonnel } from '../../utils/auth'
+import { requireCabinet } from '../../utils/auth'
 import { useDb } from '../../database/connection'
 import { auditLogs, users, notificationsLog } from '../../database/schema'
 
@@ -11,7 +11,7 @@ import { auditLogs, users, notificationsLog } from '../../database/schema'
  * GET ?journal=audit : journal d'audit paginé. GET ?journal=emails : envois.
  */
 export default defineEventHandler(async (event) => {
-  await requirePersonnel(event)
+  await requireCabinet(event)
   const query = getQuery(event)
   const journal = String(query.journal || 'audit')
   const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1)

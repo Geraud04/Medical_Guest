@@ -11,9 +11,11 @@ function createDb() {
     throw createError({ statusCode: 503, statusMessage: 'Base de données non configurée.' })
   }
   // Paramètres éprouvés pour Neon (pattern Carrelfolio) :
-  // TLS obligatoire, pool borné, prepare désactivé (compatibilité pooler Neon).
+  // TLS sur les hébergeurs distants (désactivé en local), pool borné,
+  // prepare désactivé (compatibilité pooler Neon).
+  const isLocal = /@localhost|@127\.0\.0\.1|sslmode=disable/.test(url)
   sqlClient = postgres(url, {
-    ssl: 'require',
+    ssl: isLocal ? false : 'require',
     max: 5,
     connect_timeout: 10,
     idle_timeout: 20,

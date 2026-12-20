@@ -20,7 +20,8 @@ if (!process.env.NUXT_SESSION_PASSWORD || process.env.NUXT_SESSION_PASSWORD.leng
   process.exit(1)
 }
 
-const sqlClient = postgres(url, { ssl: 'require', max: 1, prepare: false })
+const isLocal = /@localhost|@127\.0\.0\.1|sslmode=disable/.test(url)
+const sqlClient = postgres(url, { ssl: isLocal ? false : 'require', max: 1, prepare: false })
 const db = drizzle(sqlClient, { schema })
 
 async function main() {

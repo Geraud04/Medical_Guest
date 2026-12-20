@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { createError, getQuery } from 'h3'
 import { parseBody } from '../../utils/parse'
 import { nameSchema, emailSchema } from '../../utils/validation'
-import { requirePersonnel, requireAdmin } from '../../utils/auth'
+import { requireCabinet, requireAdmin } from '../../utils/auth'
 import { useDb } from '../../database/connection'
 import { users, patients, doctors } from '../../database/schema'
 import { logAudit } from '../../utils/audit'
@@ -97,7 +97,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // GET — liste (personnel et admin)
-  await requirePersonnel(event)
+  await requireCabinet(event)
   const query = getQuery(event)
   const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1)
   const taille = Math.min(50, Math.max(1, Number.parseInt(String(query.taille || '20'), 10) || 20))

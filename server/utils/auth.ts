@@ -143,6 +143,11 @@ export const requirePatient = (event: H3Event) => requireUser(event, ['PATIENT']
 export const requireMedecin = (event: H3Event) => requireUser(event, ['MEDECIN'])
 export const requirePersonnel = (event: H3Event) => requireUser(event, ['PERSONNEL', 'ADMIN'])
 export const requireAdmin = (event: H3Event) => requireUser(event, ['ADMIN'])
+/**
+ * Membres du cabinet : le praticien est propriétaire de son outil (le client
+ * est lui-même médecin) et accède à la vue de gestion avec le personnel.
+ */
+export const requireCabinet = (event: H3Event) => requireUser(event, ['MEDECIN', 'PERSONNEL', 'ADMIN'])
 
 export function assertSecretConfigured(): void {
   sessionSecret()

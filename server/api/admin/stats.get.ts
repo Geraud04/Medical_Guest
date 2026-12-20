@@ -1,12 +1,12 @@
 import { and, sql, eq, gt, gte, inArray } from 'drizzle-orm'
-import { requirePersonnel } from '../../utils/auth'
+import { requireCabinet } from '../../utils/auth'
 import { useDb } from '../../database/connection'
 import { appointments, users, patients, doctors, payments, notificationsLog } from '../../database/schema'
 import { OCCUPYING_STATUSES } from '../../utils/business'
 
 /** Tableau de bord personnel/admin : indicateurs d'activité du jour et globaux. */
 export default defineEventHandler(async (event) => {
-  await requirePersonnel(event)
+  await requireCabinet(event)
   const db = useDb()
   const now = new Date()
   const startOfToday = new Date(new Date(now.toISOString().slice(0, 10)).getTime())

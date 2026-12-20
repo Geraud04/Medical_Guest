@@ -2,7 +2,7 @@ import { asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { createError, getQuery } from 'h3'
 import { parseBody } from '../../utils/parse'
-import { requireAdmin } from '../../utils/auth'
+import { requireAdmin, requireCabinet } from '../../utils/auth'
 import { useDb } from '../../database/connection'
 import { specialties, locations, appointmentReasons } from '../../database/schema'
 import { logAudit } from '../../utils/audit'
@@ -33,7 +33,9 @@ const postSchema = z.discriminatedUnion('type', [
 ])
 
 export default defineEventHandler(async (event) => {
-  await requireAdmin(event)
+  // consultation : tout le cabinet ; modifications : admin uniquement
+  if (event.method === 'GET') await requireCabinet(event)
+  else await requireAdmin(event)
 
   if (event.method === 'GET') {
     const db = useDb()

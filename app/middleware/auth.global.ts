@@ -10,7 +10,8 @@ const ROLE_RULES: { prefix: string; roles: UserRole[] }[] = [
   { prefix: '/profil', roles: ['PATIENT', 'MEDECIN', 'PERSONNEL', 'ADMIN'] },
   { prefix: '/agenda', roles: ['MEDECIN'] },
   { prefix: '/horaires', roles: ['MEDECIN'] },
-  { prefix: '/admin', roles: ['PERSONNEL', 'ADMIN'] },
+  // le praticien est propriétaire de son outil : accès complet à la vue de gestion
+  { prefix: '/admin', roles: ['MEDECIN', 'PERSONNEL', 'ADMIN'] },
 ]
 
 export default defineNuxtRouteMiddleware((to) => {
