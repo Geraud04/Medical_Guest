@@ -1,220 +1,202 @@
-# Todo liste détaillée — application médicale
+# TODO détaillée — MedicalGest (selon le cahier des charges client)
 
-> **État d'avancement (2026-12-20)** : la V1 est implémentée — voir le
-> [cahier des charges](CAHIER-DES-CHARGES.md) pour les décisions validées
-> (PostgreSQL Neon, paiement FedaPay, e-mails Brevo, téléconsultation Jitsi,
-> déploiement Vercel).
-> Réalisé : préparation, charte et composants (kit UI accessible), architecture
-> Nuxt 4 + middleware de rôles, comptes/authentification (vérification e-mail,
-> réinitialisation, A2F TOTP, sessions révocables), gestion patients, prise de
-> rendez-vous anti-collision transactionnelle (délai 2 h, quota, annulation
-> 24 h), agenda médecins (horaires/indispos/congés, vues jour-semaine),
-> notifications Brevo (confirmations, rappels J-1 par cron, journalisation),
-> administration (tableau de bord, utilisateurs, référentiels, journaux
-> d'audit), paiement FedaPay (webhook unique idempotent, réconciliation),
-> téléconsultation Jitsi (salle par RDV, contrôle d'accès), conformité RGPD
-> (consentement, export, anonymisation, purge automatique), sécurité (rate
-> limiting persistant, CSP/HSTS, anti-énumération), tests unitaires des règles
-> métier, données de démonstration, documentation et configuration de
-> déploiement (vercel.json + Dockerfile).
-> Reste avant mise en production réelle : recette utilisateur, comptes
-> fournisseurs définitifs (clés Brevo/FedaPay réelles) et revue de sécurité
-> finale.
+> Source de vérité : `CAHIER-DES-CHARGES-ORIGINAL.md` (Dr KOTIN Wesmer — cabinet
+> unique, Bénin, gynéco-obstétrique, soins à domicile, 7 profils, XOF).
+> Conformité globale au 2026-12-20 : **≈ 25 %** — voir `CONFORMITE.md`.
+>
+> Légende : `[x]` fait · `[~]` partiel à finir · `[ ]` à faire · `[D]` décision client
+> requise avant exécution.
 
-## 0. Préparation du projet
+---
 
-- [ ] Recevoir et analyser le cahier des charges final.
-- [ ] Valider les parcours utilisateur et les rôles.
-- [ ] Définir le périmètre de la première version.
-- [ ] Répertorier les écrans, règles métier et contraintes réglementaires.
-- [ ] Choisir l’infrastructure, la base de données et les fournisseurs externes.
-- [ ] Valider le modèle de données initial.
-- [ ] Établir les environnements de développement, test et production.
-- [ ] Configurer les variables d’environnement.
-- [ ] Définir la stratégie de sauvegarde, sécurité et journalisation.
+## Phase 0 — Décisions à verrouiller AVANT de coder (blocant la suite)
 
-## 1. Design et expérience utilisateur
+- [D] TypeScript vs « Nuxt.js avec JavaScript » : garder TypeScript (sur-ensemble) — recommandé, faire valider.
+- [D] PrimeVue (§5.1) vs composants maison actuels (design Carrelfolio + TipTap + drag&drop) — recommandé : garder les maison, évaluer PrimeVue pour les gros tableaux de rapports.
+- [D] Site public de réservation déjà construit (hors périmètre V1) : masquer ou conserver comme vitrine.
+- [D] Choix du stockage privé des documents (§5.1) : S3-compatible (Cloudflare R2 / AWS) — à valider avec les exigences APDP.
+- [ ] Valider avec le client les 7 profils et leurs permissions exactes (matrice `PERMISSIONS.md` à reprendre).
 
-- [ ] Construire la charte graphique médicale.
-- [ ] Concevoir les composants réutilisables.
-- [ ] Réaliser les maquettes desktop et mobile.
-- [ ] Créer l’arborescence des pages.
-- [ ] Concevoir les états chargement, vide, erreur et succès.
-- [ ] Garantir l’accès clavier et les contrastes WCAG.
-- [ ] Ajouter les textes d’aide, validations et consentements.
-- [ ] Valider les parcours sur mobile et desktop.
+## Phase 1 — Cadrage ✅ (presque terminé)
 
-## 2. Architecture Nuxt
+- [x] Cahier des charges reçu, relu et archivé (`CAHIER-DES-CHARGES-ORIGINAL.md`).
+- [x] Analyse d'écart et conformité chiffrée (`CONFORMITE.md`).
+- [ ] Parcours utilisateurs validés pour les 7 profils (secrétaire, sage-femme, infirmier, ASH, comptable…).
+- [ ] Listes de valeurs métier validées par le médecin : motifs de consultation, types d'examen, catégories de dépenses, types de prestation à domicile.
 
-- [ ] Mettre en place les dossiers Nuxt recommandés.
-- [ ] Configurer les layouts publics et authentifiés.
-- [ ] Ajouter le middleware d’accès selon les rôles.
-- [ ] Configurer les routes publiques et privées.
-- [ ] Structurer les composants de page et composants génériques.
-- [ ] Ajouter les composables métiers.
-- [ ] Centraliser les appels API.
-- [ ] Configurer les métadonnées SEO et Open Graph.
-- [ ] Mettre en place la gestion globale des erreurs.
-- [ ] Ajouter les pages 404, 403 et maintenance.
+## Phase 2 — Conception (modèle de données + maquettes)
 
-## 3. Comptes et authentification
+### Modèle de données (schema.ts) — refonte vers les 11 modules
+- [~] `patients` : **refondre** — registre du cabinet SANS compte utilisateur ; identifiant permanent `MG-AAAA-NNNNN` (séquence annuelle, jamais réutilisée) ; nom, prénoms, sexe, date de naissance, téléphone(s), adresse, personne à contacter en cas d'urgence ; statut actif/archivé ; contrôle anti-doublons (normalisation nom+naissance+téléphone).
+- [ ] `patient_identifiers` ou colonne dédiée : génération transactionnelle de l'identifiant permanent.
+- [ ] `medical_records` : dossier permanent 1-1 patient (résumés par rubrique).
+- [ ] `medical_history` : antécédents (médicaux, chirurgicaux, familiaux, gynéco, obstétricaux) — type, description, date, auteur.
+- [ ] `allergies` : substance, sévérité, réaction.
+- [ ] `habitual_treatments` : traitements habituels.
+- [ ] `consultations` : patient, professionnel, date/heure, **type** (générale | gynécologique | prénatale), motif, interrogatoire (texte riche sanitisé), observations, **constantes** (TA systolique/diastolique, pouls, T°, poids, taille, SpO2…), examen clinique, diagnostic, compte rendu, statut (brouillon → clôturée, non modifiable après clôture sans correction tracée), lien grossesse optionnel.
+- [ ] `prescriptions` + `prescription_items` (médicament, posologie, durée) ; ordonnance imprimable/PDF.
+- [ ] `exam_requests` : demandes d'examens (type, urgence, statut, résultats).
+- [ ] `gynecology_profiles` : cycles menstruels, contraception (méthode, début), troubles.
+- [ ] `pregnancies` : épisode obstétrical distinct — DDR, datation de référence (DDR | écho | validée par médecin), date de référence, **DPA calculée**, mode de conception, type (unique/multiple), nb fœtus, statut (en cours → accouchée/interrompue), issue.
+- [ ] `prenatal_visits` (CPN) : grossesse, date, âge gestationnel calculé, motif, symptômes ; surveillance maternelle (TA, poids, hauteur utérine, œdèmes, bandelette urinaire) ; surveillance fœtale (BCF, présentation, mouvements actifs) ; conduite à tenir, traitements, prochaine visite.
+- [ ] `ultrasounds` : grossesse/CPN, biométrie (BIP, LF, AC…), liquide amniotique, placenta, Doppler, col utérin, conclusion.
+- [ ] `fetus` : individualisation en grossesse multiple (position, présentation, biométrie, Doppler par fœtus).
+- [ ] `lab_exams` : prescription, type, date prélèvement, résultats.
+- [ ] `pregnancy_risks` : risques/complications (enregistrement réservé professionnel habilité).
+- [ ] `deliveries` (accouchements) : admission (date/heure, motif, provenance, professionnel responsable, état initial), travail (début, surveillance, évolution, interventions), accouchement (date/heure, mode, indication césarienne, intervenants, complications, compte rendu), **lié à une grossesse**.
+- [ ] `newborns` : fiche individuelle liée mère + accouchement — sexe, date/heure naissance, poids, taille, périmètre crânien, Apgar 1/5 min, observations.
+- [ ] `postpartum_stays` : suites de couches (surveillance maternelle/néonatale, allaitement, complications, traitements) + sortie (date, états, recommandations, CR).
+- [ ] `hospitalizations` : admission → sortie (motif, service/lit optionnel, épisodes de soins).
+- [ ] `home_care_visits` : type de prestation (consultation domicile, soins infirmiers, suivi grossesse/post-partum, pansement, injection, prélèvement, suivi nouveau-né), patient, **adresse d'intervention**, professionnel affecté, date/heure, statut (programmée → affectée → en cours → réalisée/annulée), constantes, soins effectués, compte rendu, lien facture.
+- [ ] `invoices` + `invoice_items` : source (consultation, CPN, écho, examen, accouchement, hospitalisation, domicile, autre), montant total, **montant payé + solde recalculés**, échéance éventuelle, statut (payé | partiel | impayé).
+- [ ] `payments` : facture, montant, moyen (espèces | Mobile Money | virement | autre), opérateur/référence, reçu auto-généré, utilisateur encaisseur — **plusieurs paiements par facture**.
+- [ ] `expenses` : catégorie (médicaments/consommables, matériel, salaires, loyer, factures, transport, entretien, autre), montant, date, pièce justificative (document lié).
+- [ ] `financial_corrections` : correction tracée d'opération validée (jamais de suppression silencieuse).
+- [ ] `documents` : métadonnées (patient, consultation/épisode de grossesse optionnels, type : PDF/image/résultat bio/écho/ordonnance/CR), référence stockage privé, accès privé contrôlé.
+- [ ] `appointment_types` + `appointments` **cabinet** : RDV pris par la secrétaire au comptoir (patient, professionnel, date, motif, statut) — réutiliser le moteur de créneaux existant sans réservation publique.
+- [ ] `cabinet_settings` : paramètres du cabinet (tarifs par acte, identifiant préfixe, seuils d'alerte CPN).
+- [~] `users` : étendre à **7 rôles** : ADMIN_MEDECIN (acces complet), SECRETAIRE, MEDECIN_COLLABORATEUR, SAGE_FEMME, INFIRMIER, ASH, COMPTABLE (+ permissions fines par module).
+- [ ] `login_history` : journal des connexions consultable par l'admin (existe en audit — ajouter vue dédiée).
 
-- [ ] Créer l’inscription patient.
-- [ ] Créer la connexion et la déconnexion.
-- [ ] Implémenter la vérification d’adresse électronique.
-- [ ] Implémenter la réinitialisation du mot de passe.
-- [ ] Ajouter l’authentification à facteurs multiples si exigée.
-- [ ] Gérer les sessions et l’expiration.
-- [ ] Ajouter les autorisations par rôle.
-- [ ] Protéger les données sensibles côté serveur.
-- [ ] Ajouter les comptes internes médecin, personnel et administrateur.
-- [ ] Permettre la désactivation d’un compte.
-- [ ] Préparer la gestion des consentements et traces de connexion.
+### Maquettes / écrans
+- [ ] Wireframes validés par le médecin : tableau de bord par rôle, fiche patient, dossier médical à 7 rubriques, consultation, CPN, accouchement, domicile, caisse, rapports.
 
-## 4. Gestion des patients
+## Phase 3 — Socle ✅ (90 %)
 
-- [ ] Créer la fiche patient.
-- [ ] Gérer les informations personnelles.
-- [ ] Gérer les coordonnées de contact.
-- [ ] Gérer les personnes de confiance ou aidants si nécessaire.
-- [ ] Ajouter les documents administratifs.
-- [ ] Ajouter l’historique des rendez-vous.
-- [ ] Préparer l’historique médical selon les exigences.
-- [ ] Permettre la modification par autorisations appropriées.
-- [ ] Assurer les recherches paginées et filtrées.
-- [ ] Masquer les données selon les droits d’accès.
+- [x] Nuxt 4 initialisé, structure `app/`, TypeScript strict.
+- [x] Neon connecté : postgres.js, SSL auto, pool borné, `prepare:false` ; migrations drizzle-kit.
+- [x] Environnements : `.env.example`, dev (Docker local) / prod (Vercel).
+- [x] Dockerfile + vercel.json (cron).
+- [~] Nettoyer du socle ce qui appartient à l'ancien concept booking (si décision [D] de masquage) : pages publiques, notifications patient, `notification_preferences`.
+- [ ] Chiffrage calendrier / jours-homme (après maquettes validées — §7 du cahier).
 
-## 5. Prise de rendez-vous
+## Phase 4 — Sécurité ✅ (75 %)
 
-- [ ] Afficher les professionnels disponibles.
-- [ ] Afficher les spécialités et lieux.
-- [ ] Afficher les créneaux disponibles.
-- [ ] Sélectionner le motif de consultation.
-- [ ] Vérifier les informations requises avant réservation.
-- [ ] Empêcher les doubles réservations.
-- [ ] Prévenir les chevauchements côté serveur.
-- [ ] Permettre l’annulation avec règle de délai.
-- [ ] Permettre le report d’un rendez-vous.
-- [ ] Gérer les listes d’attente.
-- [ ] Gérer les rendez-vous récurrents si nécessaire.
-- [ ] Afficher les rendez-vous annulés, terminés et absents.
-- [ ] Envoyer les confirmations et rappels.
-- [ ] Permettre la prise en charge des rendez-vous par le personnel.
+- [x] Authentification sécurisée : bcrypt coût 12, sessions opaques révocables en base, CSRF double soumission, rate limiting persistant par IP hachée HMAC, verrouillage progressif, anti-énumération.
+- [x] A2F TOTP pour comptes internes + codes de secours.
+- [x] Journal d'audit horodaté (qui, quoi, quel patient, IP hachée) + écritures protégées.
+- [x] Validation zod systématique + Drizzle paramétré (anti-injection) + CSP/HSTS/nosniff + TipTap sanitisé (liste blanche).
+- [ ] **7 rôles** + matrice de permissions fines par module (moindre privilège, aucun accès par défaut).
+- [ ] Garde des routes/écrans par permission (pas seulement par rôle).
+- [ ] Historique des connexions visible (page admin).
+- [ ] Réinitialisation sécurisée des mots de passe par l'admin (déjà par e-mail — ajouter admin-forcé tracé).
 
-## 6. Agenda des médecins
+## Phase 5 — Patients et dossiers (module 2 + 3) — PROCHAIN GROS CHANTIER
 
-- [ ] Créer les horaires de travail.
-- [ ] Gérer les indisponibilités.
-- [ ] Ajouter les congés et exceptions.
-- [ ] Gérer les durées selon le type de consultation.
-- [ ] Afficher l’agenda jour, semaine et mois.
-- [ ] Permettre le déplacement ou l’annulation.
-- [ ] Afficher les informations nécessaires au professionnel.
-- [ ] Identifier les ressources et salles si applicable.
-- [ ] Synchroniser éventuellement avec un calendrier externe.
+### Gestion des patients
+- [ ] Refonte `patients` sans comptes : migration (patients actuels → registre cabinet).
+- [ ] Génération transactionnelle de l'identifiant `MG-2026-00001` (séquence par année, permanent).
+- [ ] Formulaire de création complète (nom, prénoms, sexe, naissance, coordonnées, contact d'urgence).
+- [ ] Recherche rapide par numéro médical / nom / prénom / téléphone (index + pagination).
+- [ ] Contrôle de doublons à la création (avertissement + fusion guidée si confirmé).
+- [ ] Archivage selon règles de conservation (statut + vue archivés).
+- [ ] Créer/modifier/consulter la fiche (secrétaire + médecins).
 
-## 7. Notifications
+### Dossier médical permanent (7 rubriques, §3.3)
+- [ ] Écran unique « Dossier » avec navigation par rubrique + historique chronologique unifié (consultations, prescriptions, examens, hospitalisations, accouchements, prestations) — chaque événement daté, identifiable, consultable.
+- [ ] Rubrique 1 Identité (fiche).
+- [ ] Rubrique 2 Antécédents & allergies (CRUD + traitements habituels).
+- [ ] Rubrique 3 Médecine générale (vue des consultations générales).
+- [ ] Rubrique 4 Gynécologie (profil gynéco + événements).
+- [ ] Rubrique 5 Obstétrique (grossesses + accouchements liés).
+- [ ] Rubrique 6 Historique chronologique (timeline fusionnée).
+- [ ] Rubrique 7 Documents médicaux.
 
-- [ ] Configurer les modèles d’e-mails.
-- [ ] Envoyer les confirmations de rendez-vous.
-- [ ] Envoyer les rappels avant rendez-vous.
-- [ ] Envoyer les notifications d’annulation ou report.
-- [ ] Ajouter les SMS si prévus.
-- [ ] Prévoir les notifications push si prévues.
-- [ ] Permettre au patient de gérer ses préférences.
-- [ ] Implémenter les relances et limites d’envoi.
-- [ ] Journaliser les notifications envoyées.
+### Documents médicaux
+- [ ] Choix du stockage privé [D] + client d'upload (contrôle MIME, taille, nom) + URLs signées à durée courte.
+- [ ] Table `documents` (métadonnées + lien patient/consultation/grossesse) + droits d'accès par rôle.
+- [ ] Upload/consultation/téléchargement sécurisé dans la rubrique 7.
 
-## 8. Administration
+## Phase 6 — Activités médicales (modules 4 + 5 + 6)
 
-- [ ] Créer le tableau de bord administrateur.
-- [ ] Gérer les utilisateurs et rôles.
-- [ ] Gérer les médecins et leurs activités.
-- [ ] Gérer les lieux et salles.
-- [ ] Gérer les spécialités et motifs.
-- [ ] Gérer les paramètres de réservation.
-- [ ] Consulter les statistiques d’activité.
-- [ ] Exporter les données autorisées.
-- [ ] Consulter les journaux d’audit.
-- [ ] Gérer les contenus informatifs si prévu.
+### Consultations et prescriptions (module 4)
+- [ ] Créer une consultation : sélection patient (recherche), professionnel, date, motif.
+- [ ] Saisie structurée : interrogatoire + observations (TipTap), **constantes** (champs mesurés avec unités), examen clinique, diagnostic (CIM-10 optionnel), examens demandés.
+- [ ] Prescriptions : lignes médicament/posologie/durée ; génération d'ordonnance PDF imprimable.
+- [ ] Compte rendu : rédiger → **clôturer** (verrouillage + correction tracée).
+- [ ] Fiche de consultation PDF + demande d'examens PDF.
+- [ ] Rattachement automatique au dossier permanent (historique).
 
-## 9. Paiements et facturation
+### Gynécologie (module 5)
+- [ ] Profil gynécologique par patiente (cycles, contraception, troubles).
+- [ ] Consultations gynécologiques (type dédié) + historique.
+- [ ] Examens, échographies, diagnostics, traitements rattachés au dossier.
 
-- [ ] Déterminer si les paiements sont nécessaires.
-- [ ] Mettre en place les modes de paiement validés.
-- [ ] Créer les sessions de paiement sécurisées.
-- [ ] Gérer les remboursements.
-- [ ] Recevoir les confirmations de paiement via webhook.
-- [ ] Assurer l’idempotence des transactions.
-- [ ] Générer les reçus ou factures si requis.
-- [ ] Afficher l’historique des paiements.
+### Obstétrique (module 6)
+- [ ] Épisodes de grossesse : création (DDR, datation de référence, mode de conception, type, nb fœtus) — plusieurs épisodes successifs par patiente.
+- [ ] **Calcul automatique** âge gestationnel + DPA selon datation de référence validée.
+- [ ] **Traçabilité** de toute modification de la datation de référence (audit dédié).
+- [ ] CPN : formulaire complet (surveillance maternelle + fœtale), historique des visites, prochaine visite.
+- [ ] Échographies (biométrie, LA, placenta, Doppler, col, conclusion) + suivi biométrique.
+- [ ] **Courbes de croissance fœtale** (graphique biométrie vs AG).
+- [ ] Grossesse multiple : fiches fœtus individualisées.
+- [ ] Examens biologiques (prescription, dates, résultats).
+- [ ] Risques/complications (réservé professionnel habilité).
+- [ ] Alertes : rendez-vous CPN à venir, examens à réaliser.
 
-## 10. Téléconsultation
+## Phase 7 — Maternité (module 7)
 
-- [ ] Déterminer si cette fonctionnalité est dans le périmètre.
-- [ ] Générer les liens de consultation sécurisés.
-- [ ] Contrôler les droits d’accès à la salle.
-- [ ] Gérer les rendez-vous avec mode présentiel ou visio.
-- [ ] Prévoir la messagerie avant/après consultation si exigée.
-- [ ] Gérer les échecs de connexion.
-- [ ] Définir la durée de conservation des échanges.
+- [ ] Admission (patiente, date/heure, motif, provenance, responsable, état initial).
+- [ ] Travail (début, surveillance maternelle et fœtale, évolution, interventions).
+- [ ] Accouchement (date/heure, mode, indication césarienne, intervenants, complications, compte rendu) — lié à l'épisode de grossesse.
+- [ ] Nouveau-né : fiche individuelle liée (sexe, date/heure, poids, taille, PC, Apgar, observations) — plusieurs par accouchement.
+- [ ] Suites de couches : surveillance, allaitement, complications, traitements, suivi.
+- [ ] Sortie : date, état mère/nouveau-né, traitement, recommandations, compte rendu.
+- [ ] Hospitalisations : admission → sortie, consultables dans le dossier.
 
-## 11. Conformité et sécurité
+## Phase 8 — Prestations à domicile (module 8)
 
-- [ ] Réaliser l’analyse des données personnelles collectées.
-- [ ] Valider la conformité RGPD avec le responsable du projet.
-- [ ] Ajouter les mentions légales et politique de confidentialité.
-- [ ] Ajouter le recueil du consentement.
-- [ ] Protéger les données contre les accès non autorisés.
-- [ ] Configurer les en-têtes HTTP de sécurité.
-- [ ] Ajouter les protections contre les abus et bots.
-- [ ] Limiter les tentatives de connexion.
-- [ ] Chiffrer les données sensibles selon les contraintes.
-- [ ] Préparer l’export et la suppression des données.
-- [ ] Définir les durées de conservation.
-- [ ] Activer les journaux d’accès essentiels.
-- [ ] Réaliser une revue de sécurité avant mise en ligne.
+- [ ] Référentiel des types de prestation (consultation domicile, soins infirmiers, suivi grossesse/post-partum, pansements, injections, prélèvements, suivi nouveau-né).
+- [ ] Programmer : patient + adresse d'intervention + type + date/heure.
+- [ ] Affecter un professionnel ; statuts : programmée → affectée → en cours → réalisée/annulée.
+- [ ] Compte rendu : constantes, soins effectués, notes.
+- [ ] Facturation de la prestation + rattachement au dossier patient.
+- [ ] Vue planning du jour/semaine par professionnel.
 
-## 12. Qualité et tests
+## Phase 9 — Gestion : comptabilité et rapports (modules 9 + 10)
 
-- [ ] Configurer les outils de vérification du code.
-- [ ] Ajouter les tests unitaires des règles métier.
-- [ ] Ajouter les tests des composants.
-- [ ] Ajouter les tests des parcours critiques.
-- [ ] Tester les permissions de chaque rôle.
-- [ ] Tester les cas d’annulation, report et absence.
-- [ ] Tester les notifications et échecs externes.
-- [ ] Vérifier les performances sur mobile.
-- [ ] Vérifier l’accessibilité automatisée.
-- [ ] Exécuter les tests sur les navigateurs ciblés.
-- [ ] Préparer les données de démonstration.
-- [ ] Corriger les anomalies bloquantes.
+### Comptabilité (module 9)
+- [ ] Factures : lignes par acte (consultation, CPN, écho, examen, accouchement, hospitalisation, domicile, autre), montant total, échéance éventuelle.
+- [ ] **Paiements partiels** : plusieurs règlements par facture, solde recalculé après chaque versement, statut payé/partiel/impayé.
+- [ ] Moyens de paiement : espèces, Mobile Money (opérateur + référence), virement, autre.
+- [ ] **Reçu automatique** à chaque règlement (PDF imprimable, numérotation).
+- [ ] Journal des recettes et dépenses + état des créances (filtres).
+- [ ] Dépenses par catégorie avec pièce justificative.
+- [ ] Corrections tracées d'opérations validées (jamais de suppression silencieuse) — procédure dédiée + audit.
+- [ ] Devise **XOF** partout (formatage, montants entiers).
+- [~] FedaPay déjà intégré hors périmètre : garder branché en option [D], la saisie manuelle reste le parcours V1.
 
-## 13. Déploiement
+### Rapports et statistiques (module 10)
+- [ ] Indicateurs : patients, consultations par période/spécialité, grossesses suivies, accouchements, césariennes, hospitalisations, prestations domicile.
+- [ ] Financiers : recettes, dépenses, soldes, créances.
+- [ ] Activité par professionnel + interventions réalisées.
+- [ ] Filtres jour / semaine / mois / trimestre / année / période personnalisée.
+- [ ] Export **PDF et Excel** selon les droits d'accès (xlsx déjà dans l'écosystème Otaku ; PDF via impression navigateur ou lib).
 
-- [ ] Choisir l’hébergement adapté aux données médicales.
-- [ ] Configurer le domaine et les certificats HTTPS.
-- [ ] Configurer les variables d’environnement de production.
-- [ ] Mettre en place les sauvegardes.
-- [ ] Configurer les surveillances et alertes.
-- [ ] Configurer les journaux centralisés.
-- [ ] Préparer les scripts de migration.
-- [ ] Tester une restauration de sauvegarde.
-- [ ] Ajouter le suivi d’erreurs.
-- [ ] Déployer en environnement de recette.
-- [ ] Faire la recette utilisateur.
-- [ ] Déployer en production.
-- [ ] Préparer le plan de retour arrière.
+## Phase 10 — Validation
 
-## 14. Documentation et livraison
+- [ ] Données fictives complètes (patients, grossesses, accouchements, factures) — jamais de données réelles avant validation (§4.3).
+- [ ] Tests vitest des règles métier : identifiant permanent, calcul AG/DPA, solde facture multi-paiements, doublons, statuts domicile, corrections tracées.
+- [ ] Tests des **13 critères de recette** (§9 du cahier) — scénarios automatisés quand possible.
+- [ ] Tests permissions : chaque profil voit/agit exactement selon sa matrice.
+- [ ] Sauvegardes : dump quotidien chiffré + **test de restauration documenté**.
+- [ ] Accessibilité + responsive (téléphone/tablette) vérifiés.
+- [ ] Revue de sécurité avant mise en ligne.
 
-- [ ] Finaliser le README français.
-- [ ] Documenter les variables d’environnement.
-- [ ] Documenter les APIs internes.
-- [ ] Documenter les rôles et permissions.
-- [ ] Fournir les procédures d’exploitation.
-- [ ] Fournir les procédures de sauvegarde et restauration.
-- [ ] Fournir les scripts de déploiement.
-- [ ] Préparer les guides utilisateur.
-- [ ] Préparer la formation des administrateurs.
-- [ ] Établir le support et la maintenance.
+## Phase 11 — Déploiement
+
+- [ ] Vérifications APDP : localisation des données, garanties contractuelles Neon, sous-traitants, transferts internationaux (§6).
+- [ ] Procédures de sauvegarde/restauration/incidents documentées et testées.
+- [ ] Règles de conservation et d'archivage paramétrées.
+- [ ] Formation des utilisateurs (7 profils) + guides remis.
+- [ ] Mise en production après validation du client (recette §9).
+
+---
+
+## Hors périmètre V1 mais déjà prêt (évolutions §11 du cahier)
+
+- [x] Réservation en ligne avec créneaux temps réel + anti-collision (utile si le client veut l'ouvrir aux patients plus tard).
+- [x] Paiement électronique FedaPay (webhook idempotent + réconciliation) — « paiements électroniques automatisés ».
+- [x] Téléconsultation Jitsi — « téléconsultation vidéo avancée ».
+- [x] Notifications e-mail Brevo + cron.
+- [x] Design system (fenêtres signature, spotlight/tilt, reveal, thème sombre/clair), TipTap sanitisé, drag & drop (vue-draggable-plus).

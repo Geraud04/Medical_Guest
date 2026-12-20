@@ -1,4 +1,10 @@
-# Cahier des charges — Medical Guest
+# Cahier des charges — Medical Guest (ANNEXE TECHNIQUE)
+
+> **⚠️ DOCUMENT OBSOLÈTE EN PARTIE** : le cahier des charges OFFICIEL du client
+> (Dr KOTIN Wesmer) est désormais `CAHIER-DES-CHARGES-ORIGINAL.md` et prime.
+> Cette annexe ne conserve de la valeur que pour : le socle technique, la sécurité,
+> le RGPD et le déploiement — tout ce qui concerne la réservation publique en ligne
+> est hors périmètre V1 du cahier client (voir `CONFORMITE.md` et `TODO.md`).
 
 > Version 1.1 — consolidée le 2026-12-20, decisions validées par le responsable projet.
 > Ce document répond aux questions ouvertes de `docs/QUESTIONS.md`. Toute décision peut
