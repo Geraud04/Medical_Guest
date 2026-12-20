@@ -65,3 +65,8 @@ export function totpUri(secret: string, email: string, issuer = 'Medical Guest')
   const params = new URLSearchParams({ secret, issuer, algorithm: 'SHA1', digits: '6', period: '30' })
   return `otpauth://totp/${label}?${params.toString()}`
 }
+
+/** Code HOTP pour un compteur donné — exposé pour les tests (vecteurs RFC 6238). */
+export function hotpRef(secret: string, counter: number): string {
+  return hotp(secret, counter)
+}

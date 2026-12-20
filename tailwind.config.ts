@@ -8,11 +8,11 @@ import defaultTheme from 'tailwindcss/defaultTheme'
  */
 export default <Partial<Config>>{
   content: [
-    './components/**/*.{vue,js,ts}',
-    './layouts/**/*.vue',
-    './pages/**/*.vue',
-    './app.vue',
-    './error.vue',
+    './app/components/**/*.{vue,js,ts}',
+    './app/layouts/**/*.vue',
+    './app/pages/**/*.vue',
+    './app/app.vue',
+    './app/error.vue',
   ],
   theme: {
     extend: {

@@ -1,13 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'h3'
 import { z } from 'zod'
-import { parseBody } from '../../utils/parse'
-import { requireUser } from '../../utils/auth'
-import { generateTotpSecret, totpUri, verifyTotp } from '../../utils/totp'
-import { encryptAtRest } from '../../utils/crypto'
-import { useDb } from '../../database/connection'
-import { users } from '../../database/schema'
-import { logAudit } from '../../utils/audit'
+import { parseBody } from '../../../utils/parse'
+import { requireUser } from '../../../utils/auth'
+import { generateTotpSecret, totpUri, verifyTotp } from '../../../utils/totp'
+import { encryptAtRest } from '../../../utils/crypto'
+import { useDb } from '../../../database/connection'
+import { users } from '../../../database/schema'
+import { logAudit } from '../../../utils/audit'
 
 /**
  * A2F (TOTP) — étape 1 : génère un secret (chiffré au repos, non encore activé)

@@ -1,6 +1,25 @@
 # Todo liste détaillée — application médicale
 
-> Ce plan est provisoire : il doit être validé après réception du cahier des charges complet. Les informations déjà recueillies indiquent une application de prise de rendez-vous destinée aux patients, médecins, personnel administratif et administrateurs.
+> **État d'avancement (2026-12-20)** : la V1 est implémentée — voir le
+> [cahier des charges](CAHIER-DES-CHARGES.md) pour les décisions validées
+> (PostgreSQL Neon, paiement FedaPay, e-mails Brevo, téléconsultation Jitsi,
+> déploiement Vercel).
+> Réalisé : préparation, charte et composants (kit UI accessible), architecture
+> Nuxt 4 + middleware de rôles, comptes/authentification (vérification e-mail,
+> réinitialisation, A2F TOTP, sessions révocables), gestion patients, prise de
+> rendez-vous anti-collision transactionnelle (délai 2 h, quota, annulation
+> 24 h), agenda médecins (horaires/indispos/congés, vues jour-semaine),
+> notifications Brevo (confirmations, rappels J-1 par cron, journalisation),
+> administration (tableau de bord, utilisateurs, référentiels, journaux
+> d'audit), paiement FedaPay (webhook unique idempotent, réconciliation),
+> téléconsultation Jitsi (salle par RDV, contrôle d'accès), conformité RGPD
+> (consentement, export, anonymisation, purge automatique), sécurité (rate
+> limiting persistant, CSP/HSTS, anti-énumération), tests unitaires des règles
+> métier, données de démonstration, documentation et configuration de
+> déploiement (vercel.json + Dockerfile).
+> Reste avant mise en production réelle : recette utilisateur, comptes
+> fournisseurs définitifs (clés Brevo/FedaPay réelles) et revue de sécurité
+> finale.
 
 ## 0. Préparation du projet
 

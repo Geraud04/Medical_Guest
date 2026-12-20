@@ -1,0 +1,108 @@
+<script setup lang="ts">
+/** Référentiels (admin) : spécialités, lieux, motifs de consultation. */
+useHead({ title: 'Référentiels' })
+definePageMeta({ layout: 'espace' })
+
+const toast = useToast()
+
+interface RefRow { id: number; name?: string; label?: string; active: boolean; description?: string | null; address?: string | null; city?: string | null; durationMinutes?: number }
+
+const { data, refresh } = await useFetch<{ specialties: RefRow[]; locations: RefRow[]; reasons: RefRow[] }>('/api/admin/referentiels')
+
+const tab = ref<'specialties' | 'locations' | 'reasons'>('specialties')
+const tabs = [
+  { key: 'specialties', label: 'Spécialités' },
+  { key: 'locations', label: 'Lieux' },
+  { key: 'reasons', label: 'Motifs' },
+] as const
+
+const form = reactive({ name: '', description: '', address: '', city: '', durationMinutes: 30 })
+
+function labelFor(row: RefRow, key: string): string {
+  return key === 'reasons' ? row.label ?? '' : row.name ?? ''
+}
+
+async function add() {
+  try {
+    const type = tab.value === 'specialties' ? 'specialite' : tab.value === 'locations' ? 'lieu' : 'motif'
+    const body: Record<string, unknown> =
+      type === 'specialite'
+        ? { type, name: form.name, description: form.description || undefined }
+        : type === 'lieu'
+          ? { type, name: form.name, address: form.address || undefined, city: form.city || undefined }
+          : { type, label: form.name, durationMinutes: form.durationMinutes }
+    await api('/api/admin/referentiels', { method: 'POST', body })
+    toast.ok('Ajouté')
+    form.name = ''
+    form.description = ''
+    form.address = ''
+    form.city = ''
+    await refresh()
+  } catch (e) {
+    toast.danger('Ajout impossible', errorMessage(e))
+  }
+}
+
+async function toggle(row: RefRow) {
+  const type = tab.value === 'specialties' ? 'specialite' : tab.value === 'locations' ? 'lieu' : 'motif'
+  try {
+    await api(`/api/admin/referentiels?type=${type}&id=${row.id}`, { method: 'PATCH', body: { active: !row.active } })
+    await refresh()
+  } catch (e) {
+    toast.danger('Action impossible', errorMessage(e))
+  }
+}
+</script>
+
+<template>
+  <div>
+    <UiPageHeader eyebrow="Administration" title="Référentiels" description="Spécialités, lieux et motifs de consultation proposés à la réservation." />
+
+    <div class="mb-4 flex gap-2" role="tablist" aria-label="Référentiels">
+      <button
+        v-for="t in tabs"
+        :key="t.key"
+        type="button"
+        role="tab"
+        :aria-selected="tab === t.key"
+        class="rounded-lg px-4 py-2 text-sm font-semibold"
+        :class="tab === t.key ? 'bg-primaire-800 text-white' : 'border border-ardoise-200 bg-white text-ardoise-700'"
+        @click="tab = t.key"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <UiCard :padded="false">
+        <ul class="divide-y divide-ardoise-100">
+          <li v-for="row in data?.[tab] ?? []" :key="row.id" class="flex items-center justify-between gap-3 px-5 py-3">
+            <div class="min-w-0">
+              <p class="font-semibold text-ardoise-800" :class="!row.active && 'text-ardoise-400 line-through'">{{ labelFor(row, tab) }}</p>
+              <p v-if="tab === 'reasons' && row.durationMinutes" class="text-xs text-ardoise-500">{{ row.durationMinutes }} minutes</p>
+              <p v-else-if="tab === 'locations' && row.city" class="text-xs text-ardoise-500">{{ row.address ? `${row.address} — ` : '' }}{{ row.city }}</p>
+            </div>
+            <UiButton size="sm" :variant="row.active ? 'outline' : 'secondary'" @click="toggle(row)">
+              {{ row.active ? 'Désactiver' : 'Activer' }}
+            </UiButton>
+          </li>
+          <li v-if="!data?.[tab]?.length" class="px-5 py-8 text-center text-sm text-ardoise-500">Aucun élément. Ajoutez le premier ci-contre.</li>
+        </ul>
+      </UiCard>
+
+      <UiCard class="h-fit">
+        <p class="sur-titre mb-3">Ajouter</p>
+        <form class="flex flex-col gap-3" @submit.prevent="add">
+          <UiInput v-model="form.name" :label="tab === 'reasons' ? 'Libellé du motif' : 'Nom'" required />
+          <UiInput v-if="tab === 'specialties'" v-model="form.description" label="Description (optionnel)" />
+          <template v-if="tab === 'locations'">
+            <UiInput v-model="form.address" label="Adresse" />
+            <UiInput v-model="form.city" label="Ville" />
+          </template>
+          <UiInput v-if="tab === 'reasons'" v-model.number="form.durationMinutes" label="Durée (minutes)" type="number" min="5" max="240" />
+          <UiButton type="submit">Ajouter</UiButton>
+        </form>
+      </UiCard>
+    </div>
+  </div>
+</template>

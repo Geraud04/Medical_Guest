@@ -1,12 +1,13 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'h3'
 import { z } from 'zod'
-import { parseBody } from '../../utils/parse'
-import { requireUser } from '../../utils/auth'
-import { verifyTotp, decryptAtRest, randomToken, sha256Hex } from '../../utils/crypto'
-import { useDb } from '../../database/connection'
-import { users } from '../../database/schema'
-import { logAudit } from '../../utils/audit'
+import { parseBody } from '../../../utils/parse'
+import { requireUser } from '../../../utils/auth'
+import { verifyTotp } from '../../../utils/totp'
+import { decryptAtRest, randomToken, sha256Hex } from '../../../utils/crypto'
+import { useDb } from '../../../database/connection'
+import { users } from '../../../database/schema'
+import { logAudit } from '../../../utils/audit'
 
 const bodySchema = z.object({ code: z.string().trim().min(6).max(8) })
 

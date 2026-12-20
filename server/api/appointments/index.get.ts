@@ -1,9 +1,12 @@
 import { and, asc, desc, eq, gt, lt, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { parseQuery } from '../../utils/parse'
 import { requireUser } from '../../utils/auth'
 import { useDb } from '../../database/connection'
 import { appointments, patients, doctors, users, appointmentReasons, specialties } from '../../database/schema'
+
+const doctorUsers = alias(users, 'doctor_users')
 
 const querySchema = z.object({
   /** upcoming | past | all */
@@ -68,6 +71,8 @@ export default defineEventHandler(async (event) => {
         patientFirstName: users.firstName,
         patientLastName: users.lastName,
         doctorId: doctors.id,
+        doctorFirstName: doctorUsers.firstName,
+        doctorLastName: doctorUsers.lastName,
         specialty: specialties.name,
       })
       .from(appointments)
@@ -75,6 +80,7 @@ export default defineEventHandler(async (event) => {
       .innerJoin(patients, eq(patients.id, appointments.patientId))
       .innerJoin(users, eq(users.id, patients.userId))
       .innerJoin(doctors, eq(doctors.id, appointments.doctorId))
+      .innerJoin(doctorUsers, eq(doctorUsers.id, doctors.userId))
       .leftJoin(specialties, eq(specialties.id, doctors.specialtyId))
       .where(where)
       .orderBy(when === 'past' ? desc(appointments.startsAt) : asc(appointments.startsAt))
