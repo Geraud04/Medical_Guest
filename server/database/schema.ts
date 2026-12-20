@@ -29,6 +29,8 @@ export const users = pgTable('users', {
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   totpSecret: text('totp_secret'), // chiffré AES-256-GCM au repos (voir server/utils/crypto.ts)
   totpEnabled: boolean('totp_enabled').notNull().default(false),
+  /** 10 codes de secours, hachés sha256 (JSON) — usage unique */
+  recoveryCodes: text('recovery_codes'),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   failedLoginCount: integer('failed_login_count').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
