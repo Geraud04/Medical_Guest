@@ -71,9 +71,9 @@ async function confirmCancel() {
     <form class="mb-4 flex flex-col gap-3 sm:flex-row" @submit.prevent="page = 1">
       <div class="flex-1">
         <label for="q-patient" class="sr-only">Nom du patient</label>
-        <input id="q-patient" v-model="q" type="search" placeholder="Nom du patient…" class="w-full rounded-lg border border-ardoise-300 bg-white px-4 py-2.5">
+        <input id="q-patient" v-model="q" type="search" placeholder="Nom du patient…" class="w-full rounded-lg border border-ardoise-300 bg-panel px-4 py-2.5">
       </div>
-      <select v-model="when" class="rounded-lg border border-ardoise-300 bg-white px-3 py-2.5" aria-label="Période" @change="page = 1">
+      <select v-model="when" class="rounded-lg border border-ardoise-300 bg-panel px-3 py-2.5" aria-label="Période" @change="page = 1">
         <option value="upcoming">À venir</option>
         <option value="past">Passés</option>
         <option value="all">Tous</option>

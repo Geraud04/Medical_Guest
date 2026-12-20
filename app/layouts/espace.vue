@@ -50,7 +50,7 @@ const roleLabels: Record<string, string> = {
 <template>
   <div class="flex min-h-screen bg-ardoise-50">
     <!-- Sidebar desktop -->
-    <aside class="hidden w-64 shrink-0 flex-col border-r border-ardoise-200 bg-white md:flex">
+    <aside class="hidden w-64 shrink-0 flex-col border-r border-ardoise-200 bg-panel md:flex">
       <NuxtLink to="/" class="flex items-center gap-2.5 border-b border-ardoise-100 px-5 py-5">
         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primaire-800 text-white shadow-carte" aria-hidden="true">
           <Plus :size="20" :stroke-width="3" />
@@ -86,14 +86,14 @@ const roleLabels: Record<string, string> = {
 
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- Topbar mobile -->
-      <header class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-ardoise-200 bg-white px-4 md:hidden">
+      <header class="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-ardoise-200 bg-panel px-4 md:hidden">
         <NuxtLink to="/" class="flex items-center gap-2 font-bold text-primaire-800" aria-label="Accueil">
           <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-primaire-800 text-white" aria-hidden="true"><Plus :size="16" :stroke-width="3" /></span>
           Medical Guest
         </NuxtLink>
         <button type="button" class="rounded-lg p-2 text-ardoise-700 hover:bg-ardoise-100" :aria-expanded="mobileOpen" aria-label="Menu" @click="mobileOpen = !mobileOpen">☰</button>
       </header>
-      <div v-if="mobileOpen" class="border-b border-ardoise-200 bg-white px-4 py-3 md:hidden">
+      <div v-if="mobileOpen" class="border-b border-ardoise-200 bg-panel px-4 py-3 md:hidden">
         <nav class="flex flex-col gap-1">
           <NuxtLink v-for="item in nav" :key="item.to" :to="item.to" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-ardoise-700 hover:bg-ardoise-100" @click="mobileOpen = false">
             <component :is="item.icon" :size="16" aria-hidden="true" />

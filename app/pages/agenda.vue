@@ -1,5 +1,10 @@
 <script setup lang="ts">
-/** Agenda du praticien — vues jour/semaine, actions statuts, notes de consultation. */
+/**
+ * Agenda du praticien — vues jour/semaine, actions statuts, notes TipTap,
+ * et glisser-déposer d'un RDV vers un autre jour (= report assisté).
+ */
+import { Clock, Move, Stethoscope } from 'lucide-vue-next'
+
 useHead({ title: 'Mon agenda' })
 definePageMeta({ layout: 'espace' })
 
@@ -32,7 +37,7 @@ function shift(offset: number) {
   fromDate.value = d.toISOString().slice(0, 10)
 }
 
-// notes
+// --- notes de consultation (TipTap, client-only avec repli)
 const notesAppointment = ref<AgendaAppointment | null>(null)
 const noteContent = ref('')
 const noteSaving = ref(false)
@@ -59,6 +64,7 @@ async function saveNotes() {
   }
 }
 
+// --- statuts
 async function setStatus(appt: AgendaAppointment, status: 'completed' | 'no_show') {
   try {
     await api(`/api/appointments/${appt.id}/status`, { method: 'POST', body: { status } })
@@ -69,71 +75,198 @@ async function setStatus(appt: AgendaAppointment, status: 'completed' | 'no_show
   }
 }
 
-function shiftDate(offsetDays: number, iso: string) {
-  const d = new Date(iso)
-  d.setDate(d.getDate() + offsetDays)
-  return formatShortDate(d)
+// --- glisser-déposer : déplacer un RDV vers un autre jour (report assisté)
+const dragOverDay = ref<string | null>(null)
+const dragAppointment = ref<AgendaAppointment | null>(null)
+
+function onDragStart(event: DragEvent, appt: AgendaAppointment) {
+  dragAppointment.value = appt
+  event.dataTransfer?.setData('text/plain', String(appt.id))
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
 }
+
+function onDragOverDay(event: DragEvent, day: string) {
+  if (!dragAppointment.value) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dragOverDay.value = day
+}
+
+function onDropDay(event: DragEvent, day: string) {
+  event.preventDefault()
+  const appt = dragAppointment.value
+  dragOverDay.value = null
+  dragAppointment.value = null
+  if (!appt) return
+  if (day === dayKeyOf(appt.startsAt)) return // même jour : rien à faire
+  openReschedule(appt, day)
+}
+
+// --- modale de report (aussi ouverte par le drag & drop)
+const rescheduleAppointment = ref<AgendaAppointment | null>(null)
+const rescheduleDay = ref('')
+const rescheduleTime = ref('')
+const rescheduling = ref(false)
+
+function openReschedule(appt: AgendaAppointment, day?: string) {
+  rescheduleAppointment.value = appt
+  rescheduleDay.value = day ?? dayKeyOf(appt.startsAt)
+  rescheduleTime.value = formatTime(appt.startsAt)
+  toast.info('Report du rendez-vous', `Choisissez la nouvelle heure de ${appt.patientFirstName} ${appt.patientLastName}.`)
+}
+
+async function confirmReschedule() {
+  if (!rescheduleAppointment.value || !rescheduleDay.value || !rescheduleTime.value) return
+  rescheduling.value = true
+  try {
+    await api(`/api/appointments/${rescheduleAppointment.value.id}/reschedule`, {
+      method: 'POST',
+      body: { day: rescheduleDay.value, time: rescheduleTime.value },
+    })
+    toast.ok('Rendez-vous reporté', 'Le patient a été notifié par e-mail.')
+    rescheduleAppointment.value = null
+    await refresh()
+  } catch (e) {
+    toast.danger('Report impossible', errorMessage(e))
+  } finally {
+    rescheduling.value = false
+  }
+}
+
+const canAct = (appt: AgendaAppointment) => appt.status === 'confirmed'
 </script>
 
 <template>
   <div>
-    <UiPageHeader
-      eyebrow="Praticien"
-      title="Mon agenda"
-      description="Vos rendez-vous par jour ou par semaine. Marquez les consultations effectuées et rédigez vos notes."
-    >
-      <template #actions>
-        <div class="flex items-center gap-2">
-          <UiButton variant="outline" size="sm" @click="shift(view === 'day' ? -1 : -7)">←</UiButton>
-          <input v-model="fromDate" type="date" class="rounded-lg border border-ardoise-300 px-3 py-1.5 text-sm" aria-label="Aller à la date">
-          <UiButton variant="outline" size="sm" @click="shift(view === 'day' ? 1 : 7)">→</UiButton>
-          <UiButton variant="ghost" size="sm" @click="fromDate = dayKeyOf(new Date())">Aujourd'hui</UiButton>
-          <div class="flex rounded-lg border border-ardoise-200 overflow-hidden" role="tablist" aria-label="Vue">
-            <button type="button" role="tab" :aria-selected="view === 'day'" class="px-3 py-1.5 text-sm font-semibold" :class="view === 'day' ? 'bg-primaire-800 text-white' : 'bg-white'" @click="view = 'day'">Jour</button>
-            <button type="button" role="tab" :aria-selected="view === 'week'" class="px-3 py-1.5 text-sm font-semibold" :class="view === 'week' ? 'bg-primaire-800 text-white' : 'bg-white'" @click="view = 'week'">Semaine</button>
-          </div>
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="eyebrow">Praticien</p>
+        <h1 class="h-section mt-1">Mon agenda</h1>
+        <p class="mt-1 text-sm text-[var(--muted)]">
+          Marquez les consultations effectuées, rédigez vos notes en texte riche,
+          ou <strong class="text-[var(--text)]">glissez un rendez-vous vers un autre jour</strong> pour le reporter.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="button secondary" style="min-height: 36px; padding: 0 12px;" @click="shift(view === 'day' ? -1 : -7)">←</button>
+        <input v-model="fromDate" type="date" class="rounded-lg px-3 py-1.5 font-mono text-[13px]" aria-label="Aller à la date">
+        <button type="button" class="button secondary" style="min-height: 36px; padding: 0 12px;" @click="shift(view === 'day' ? 1 : 7)">→</button>
+        <button type="button" class="button ghost" style="min-height: 36px; padding: 0 12px;" @click="fromDate = dayKeyOf(new Date())">Aujourd'hui</button>
+        <div class="flex overflow-hidden rounded-lg border border-[var(--line-soft)]" role="tablist" aria-label="Vue">
+          <button type="button" role="tab" :aria-selected="view === 'day'" class="px-3 py-1.5 font-mono text-[12px]" :class="view === 'day' ? 'bg-[var(--accent)] font-bold text-[#03121c]' : 'text-[var(--muted)]'" @click="view = 'day'">Jour</button>
+          <button type="button" role="tab" :aria-selected="view === 'week'" class="px-3 py-1.5 font-mono text-[12px]" :class="view === 'week' ? 'bg-[var(--accent)] font-bold text-[#03121c]' : 'text-[var(--muted)]'" @click="view = 'week'">Semaine</button>
         </div>
-      </template>
-    </UiPageHeader>
+      </div>
+    </div>
 
-    <p v-if="status === 'pending'" class="squelette h-32" role="status">Chargement…</p>
+    <p v-if="status === 'pending'" class="squelette h-40" role="status">Chargement…</p>
 
     <template v-else>
       <div class="grid gap-4" :class="view === 'day' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-7'">
-        <section v-for="day in data?.weekdays ?? []" :key="day.day" class="surface p-4">
-          <h2 class="mb-3 text-sm font-bold capitalize text-ardoise-800">{{ formatDate(new Date(`${day.day}T12:00:00Z`)) }}</h2>
-          <p v-if="!day.appointments.length" class="text-sm text-ardoise-500">Aucun rendez-vous.</p>
-          <div class="flex flex-col gap-2">
-            <div v-for="appt in day.appointments" :key="appt.id" class="rounded-lg border border-ardoise-200 p-3">
+        <section
+          v-for="day in data?.weekdays ?? []"
+          :key="day.day"
+          class="window min-h-[220px]"
+          :class="{ 'drop-target': dragOverDay === day.day }"
+          @dragover="onDragOverDay($event, day.day)"
+          @dragleave="dragOverDay === day.day && (dragOverDay = null)"
+          @drop="onDropDay($event, day.day)"
+        >
+          <div class="window-bar">
+            <div class="window-title capitalize"><span class="prompt">&gt;_</span><span>{{ formatDate(new Date(`${day.day}T12:00:00Z`)) }}</span></div>
+          </div>
+          <div class="window-inner flex flex-col gap-2">
+            <p v-if="!day.appointments.length" class="text-[13px] text-[var(--muted)]">Aucun rendez-vous.</p>
+            <div
+              v-for="appt in day.appointments"
+              :key="appt.id"
+              class="rounded-lg border border-[var(--line-soft)] p-3"
+              :draggable="canAct(appt)"
+              @dragstart="onDragStart($event, appt)"
+            >
               <div class="flex items-center justify-between gap-2">
-                <p class="tnum font-bold text-ardoise-900">{{ formatTime(appt.startsAt) }}</p>
-                <UiBadge :tone="STATUS_TONES[appt.status] ?? 'neutral'">{{ STATUS_LABELS[appt.status] ?? appt.status }}</UiBadge>
+                <p class="tnum flex items-center gap-1.5 text-[13px] font-bold text-[var(--text)]">
+                  <Clock :size="13" class="text-[var(--accent)]" aria-hidden="true" />
+                  {{ formatTime(appt.startsAt) }}
+                </p>
+                <span class="pill" :class="appt.status === 'confirmed' ? 'ok' : appt.status === 'completed' ? 'info' : appt.status === 'cancelled' || appt.status === 'no_show' ? 'danger' : 'neutral'">
+                  {{ STATUS_LABELS[appt.status] ?? appt.status }}
+                </span>
               </div>
-              <p class="mt-1 text-sm font-semibold text-ardoise-800">{{ appt.patientFirstName }} {{ appt.patientLastName }}</p>
-              <p v-if="appt.reason" class="text-xs text-ardoise-600">{{ appt.reason }}</p>
-              <p v-if="appt.mode === 'video'" class="text-xs font-semibold text-primaire-700">Téléconsultation</p>
-              <div class="mt-2 flex flex-wrap gap-1.5" v-if="appt.status === 'confirmed' && new Date(appt.startsAt) <= new Date()">
-                <UiButton size="sm" variant="outline" @click="setStatus(appt, 'completed')">Effectué</UiButton>
-                <UiButton size="sm" variant="danger" @click="setStatus(appt, 'no_show')">Absent</UiButton>
+              <p class="mt-1 text-sm font-semibold text-[var(--text)]">
+                {{ appt.patientFirstName }} {{ appt.patientLastName }}
+                <Move v-if="canAct(appt)" :size="12" class="ml-1 inline cursor-grab text-[var(--muted)]" aria-hidden="true" />
+              </p>
+              <p v-if="appt.reason" class="text-[12px] text-[var(--muted)]">{{ appt.reason }}</p>
+              <p v-if="appt.mode === 'video'" class="text-[12px] font-semibold text-[var(--accent)]">Téléconsultation</p>
+              <div v-if="appt.status === 'confirmed' && new Date(appt.startsAt) <= new Date()" class="mt-2 flex flex-wrap gap-1.5">
+                <button type="button" class="button secondary" style="min-height: 30px; padding: 0 10px; font-size: 12px;" @click="setStatus(appt, 'completed')">Effectué</button>
+                <button type="button" class="button danger" style="min-height: 30px; padding: 0 10px; font-size: 12px;" @click="setStatus(appt, 'no_show')">Absent</button>
               </div>
-              <UiButton size="sm" variant="ghost" class="mt-1" @click="openNotes(appt)">Notes</UiButton>
+              <button type="button" class="text-link mt-2" style="font-size: 11px;" @click="openNotes(appt)">
+                <Stethoscope :size="12" aria-hidden="true" /> notes de consultation
+              </button>
             </div>
           </div>
         </section>
-        <p v-if="!data?.weekdays.length" class="text-sm text-ardoise-500">Aucun rendez-vous sur la période.</p>
+        <p v-if="!data?.weekdays.length" class="text-sm text-[var(--muted)]">Aucun rendez-vous sur la période.</p>
       </div>
     </template>
 
-    <UiModal :open="Boolean(notesAppointment)" title="Notes de consultation" @close="notesAppointment = null">
-      <p v-if="notesAppointment" class="text-sm text-ardoise-600">
-        {{ notesAppointment.patientFirstName }} {{ notesAppointment.patientLastName }} — {{ formatDateTime(notesAppointment.startsAt) }}
+    <!-- Modale notes — éditeur riche TipTap (client-only, repli serveur) -->
+    <ClientOnly>
+      <UiModal :open="Boolean(notesAppointment)" title="Notes de consultation" size="lg" @close="notesAppointment = null">
+        <p v-if="notesAppointment" class="text-sm text-[var(--muted)]">
+          {{ notesAppointment.patientFirstName }} {{ notesAppointment.patientLastName }} — {{ formatDateTime(notesAppointment.startsAt) }}
+        </p>
+        <RichTextEditor
+          v-model="noteContent"
+          label="Compte-rendu"
+          placeholder="Observations, examen, conduite à tenir…"
+          :min-height="180"
+          :max-characters="4000"
+          class="mt-3"
+        />
+        <template #footer>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="button ghost" @click="notesAppointment = null">Fermer</button>
+            <button type="button" class="button" :disabled="noteSaving" @click="saveNotes">
+              <span v-if="noteSaving" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+              Enregistrer
+            </button>
+          </div>
+        </template>
+      </UiModal>
+      <template #fallback>
+        <UiModal :open="Boolean(notesAppointment)" title="Notes de consultation" size="lg" @close="notesAppointment = null">
+          <p class="text-sm text-[var(--muted)]">Chargement de l'éditeur…</p>
+        </UiModal>
+      </template>
+    </ClientOnly>
+
+    <!-- Modale report (dont glisser-déposer) -->
+    <UiModal :open="Boolean(rescheduleAppointment)" title="Reporter ce rendez-vous" @close="rescheduleAppointment = null">
+      <p v-if="rescheduleAppointment" class="text-sm text-[var(--muted)]">
+        {{ rescheduleAppointment.patientFirstName }} {{ rescheduleAppointment.patientLastName }} — actuellement
+        le {{ formatDate(rescheduleAppointment.startsAt) }} à {{ formatTime(rescheduleAppointment.startsAt) }}.
       </p>
-      <UiTextarea v-model="noteContent" label="Notes (visibles uniquement par vous et le patient concerné)" rows="8" class="mt-3" maxlength="4000" />
+      <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="rejour" class="mb-1.5 block text-sm font-semibold">Nouveau jour</label>
+          <input id="rejour" v-model="rescheduleDay" type="date" class="w-full">
+        </div>
+        <div>
+          <label for="reheure" class="mb-1.5 block text-sm font-semibold">Nouvelle heure</label>
+          <input id="reheure" v-model="rescheduleTime" type="time" class="w-full">
+        </div>
+      </div>
       <template #footer>
         <div class="flex justify-end gap-2">
-          <UiButton variant="ghost" @click="notesAppointment = null">Fermer</UiButton>
-          <UiButton :loading="noteSaving" @click="saveNotes">Enregistrer</UiButton>
+          <button type="button" class="button ghost" @click="rescheduleAppointment = null">Annuler</button>
+          <button type="button" class="button" :disabled="rescheduling" @click="confirmReschedule">
+            <span v-if="rescheduling" class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+            Confirmer le report
+          </button>
         </div>
       </template>
     </UiModal>

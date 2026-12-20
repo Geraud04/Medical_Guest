@@ -191,6 +191,8 @@ export const appointmentReasons = pgTable('appointment_reasons', {
   durationMinutes: integer('duration_minutes').notNull().default(30),
   /** spécialité null = motif générique pour tous */
   specialtyId: integer('specialty_id').references(() => specialties.id, { onDelete: 'set null' }),
+  /** ordre d'affichage (glisser-déposer dans l'admin) */
+  sortOrder: integer('sort_order').notNull().default(0),
   active: boolean('active').notNull().default(true),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex('reasons_label_unique').on(t.label)])

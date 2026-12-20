@@ -138,7 +138,7 @@ const canAct = (row: AppointmentRow) =>
         role="tab"
         :aria-selected="when === 'upcoming'"
         class="rounded-lg px-4 py-2 text-sm font-semibold"
-        :class="when === 'upcoming' ? 'bg-primaire-800 text-white' : 'bg-white text-ardoise-700 border border-ardoise-200'"
+        :class="when === 'upcoming' ? 'bg-primaire-800 text-white' : 'bg-panel text-ardoise-700 border border-ardoise-200'"
         @click="when = 'upcoming'; page = 1"
       >
         À venir
@@ -148,7 +148,7 @@ const canAct = (row: AppointmentRow) =>
         role="tab"
         :aria-selected="when === 'past'"
         class="rounded-lg px-4 py-2 text-sm font-semibold"
-        :class="when === 'past' ? 'bg-primaire-800 text-white' : 'bg-white text-ardoise-700 border border-ardoise-200'"
+        :class="when === 'past' ? 'bg-primaire-800 text-white' : 'bg-panel text-ardoise-700 border border-ardoise-200'"
         @click="when = 'past'; page = 1"
       >
         Historique

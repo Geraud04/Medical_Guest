@@ -1,15 +1,16 @@
-import { asc, eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createError, getQuery } from 'h3'
 import { parseBody } from '../../utils/parse'
-import { requireAdmin, requireCabinet } from '../../utils/auth'
+import { requireCabinet, requireAdmin } from '../../utils/auth'
 import { useDb } from '../../database/connection'
 import { specialties, locations, appointmentReasons } from '../../database/schema'
 import { logAudit } from '../../utils/audit'
 
 /**
- * Référentiels (admin) : spécialités, lieux, motifs de consultation.
- * GET : tout lister. POST : créer (?type=). PATCH : activer/désactiver.
+ * Référentiels (consultation : tout le cabinet ; modifications : admin).
+ * GET : tout lister. POST : créer. PATCH : activer/désactiver.
+ * Les motifs sont triés par `sortOrder` (glisser-déposer dans l'admin).
  */
 const postSchema = z.discriminatedUnion('type', [
   z.object({
@@ -40,9 +41,9 @@ export default defineEventHandler(async (event) => {
   if (event.method === 'GET') {
     const db = useDb()
     const [specialtyRows, locationRows, reasonRows] = await Promise.all([
-      db.select().from(specialties).orderBy(asc(specialties.name)),
-      db.select().from(locations).orderBy(asc(locations.name)),
-      db.select().from(appointmentReasons).orderBy(asc(appointmentReasons.label)),
+      db.select().from(specialties).orderBy(specialties.name),
+      db.select().from(locations).orderBy(locations.name),
+      db.select().from(appointmentReasons).orderBy(sql`${appointmentReasons.sortOrder} asc, ${appointmentReasons.label} asc`),
     ])
     return { specialties: specialtyRows, locations: locationRows, reasons: reasonRows }
   }
@@ -69,10 +70,12 @@ export default defineEventHandler(async (event) => {
       await logAudit({ actorUserId: admin.id, actorRole: 'ADMIN', action: 'create', entityType: 'location', entityId: created.id })
       return { ok: true, location: created }
     }
+    const [maxRow] = await db.select({ max: sql<number>`coalesce(max(${appointmentReasons.sortOrder}), 0)::int` }).from(appointmentReasons)
     const [created] = await db.insert(appointmentReasons).values({
       label: input.label,
       durationMinutes: input.durationMinutes,
       specialtyId: input.specialtyId ?? null,
+      sortOrder: (maxRow?.max ?? 0) + 1,
     }).onConflictDoNothing().returning()
     if (!created) throw createError({ statusCode: 409, statusMessage: 'Ce motif existe déjà.' })
     await logAudit({ actorUserId: admin.id, actorRole: 'ADMIN', action: 'create', entityType: 'appointment_reason', entityId: created.id })

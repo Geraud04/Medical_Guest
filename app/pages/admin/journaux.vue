@@ -58,7 +58,7 @@ const actionLabels: Record<string, string> = {
         role="tab"
         :aria-selected="journal === 'audit'"
         class="rounded-lg px-4 py-2 text-sm font-semibold"
-        :class="journal === 'audit' ? 'bg-primaire-800 text-white' : 'border border-ardoise-200 bg-white text-ardoise-700'"
+        :class="journal === 'audit' ? 'bg-primaire-800 text-white' : 'border border-ardoise-200 bg-panel text-ardoise-700'"
         @click="journal = 'audit'; page = 1"
       >
         Audit
@@ -68,7 +68,7 @@ const actionLabels: Record<string, string> = {
         role="tab"
         :aria-selected="journal === 'emails'"
         class="rounded-lg px-4 py-2 text-sm font-semibold"
-        :class="journal === 'emails' ? 'bg-primaire-800 text-white' : 'border border-ardoise-200 bg-white text-ardoise-700'"
+        :class="journal === 'emails' ? 'bg-primaire-800 text-white' : 'border border-ardoise-200 bg-panel text-ardoise-700'"
         @click="journal = 'emails'; page = 1"
       >
         E-mails

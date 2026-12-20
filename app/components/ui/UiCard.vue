@@ -9,7 +9,7 @@ const props = withDefaults(defineProps<{
 <template>
   <div
     :class="[
-      'bg-white border border-ardoise-200 rounded-carte shadow-carte',
+      'bg-panel border border-ardoise-200 rounded-carte shadow-carte',
       props.padded && 'p-5',
       props.interactive && 'transition-all hover:-translate-y-0.5 hover:shadow-carte-hover cursor-pointer',
     ]"

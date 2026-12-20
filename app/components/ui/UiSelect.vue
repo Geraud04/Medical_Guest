@@ -22,7 +22,7 @@ const id = useId()
       :id="id"
       :value="props.modelValue"
       :required="props.required"
-      class="rounded-lg border border-ardoise-300 bg-white px-3 py-2.5 text-ardoise-900 focus:border-primaire-600 focus:outline-none focus:ring-2 focus:ring-primaire-600/20"
+      class="rounded-lg border border-ardoise-300 bg-panel px-3 py-2.5 text-ardoise-900 focus:border-primaire-600 focus:outline-none focus:ring-2 focus:ring-primaire-600/20"
       @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
     >
       <option v-for="option in props.options" :key="option.value" :value="option.value">{{ option.label }}</option>

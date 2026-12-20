@@ -26,7 +26,7 @@ function goHome() {
 
 <template>
   <div class="flex min-h-screen flex-col bg-ardoise-50">
-    <header class="border-b border-ardoise-200 bg-white px-4 py-4">
+    <header class="border-b border-ardoise-200 bg-panel px-4 py-4">
       <NuxtLink to="/" class="flex items-center gap-2 font-bold text-primaire-800">
         <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-primaire-800 text-white" aria-hidden="true">+</span>
         Medical Guest

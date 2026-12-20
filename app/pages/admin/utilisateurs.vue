@@ -90,9 +90,9 @@ const roleLabels: Record<string, string> = { PATIENT: 'Patient', MEDECIN: 'Méde
     <form class="mb-4 flex flex-col gap-3 sm:flex-row" @submit.prevent="page = 1">
       <div class="flex-1">
         <label for="q-user" class="sr-only">Rechercher</label>
-        <input id="q-user" v-model="q" type="search" placeholder="Nom ou e-mail…" class="w-full rounded-lg border border-ardoise-300 bg-white px-4 py-2.5">
+        <input id="q-user" v-model="q" type="search" placeholder="Nom ou e-mail…" class="w-full rounded-lg border border-ardoise-300 bg-panel px-4 py-2.5">
       </div>
-      <select v-model="role" class="rounded-lg border border-ardoise-300 bg-white px-3 py-2.5" aria-label="Rôle" @change="page = 1">
+      <select v-model="role" class="rounded-lg border border-ardoise-300 bg-panel px-3 py-2.5" aria-label="Rôle" @change="page = 1">
         <option value="">Tous les rôles</option>
         <option value="PATIENT">Patients</option>
         <option value="MEDECIN">Médecins</option>

@@ -27,7 +27,7 @@ const id = useId()
       :required="props.required"
       :maxlength="props.maxlength"
       :aria-invalid="props.error ? 'true' : undefined"
-      class="rounded-lg border border-ardoise-300 bg-white px-3 py-2.5 text-ardoise-900 placeholder:text-ardoise-400 focus:border-primaire-600 focus:outline-none focus:ring-2 focus:ring-primaire-600/20 resize-y"
+      class="rounded-lg border border-ardoise-300 bg-panel px-3 py-2.5 text-ardoise-900 placeholder:text-ardoise-400 focus:border-primaire-600 focus:outline-none focus:ring-2 focus:ring-primaire-600/20 resize-y"
       :class="props.error && 'border-erreur'"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />

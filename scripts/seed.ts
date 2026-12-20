@@ -1,8 +1,11 @@
 /**
- * Données de démonstration — Medical Guest.
+ * Données de démonstration — Medical Guest (CABINET UNIQUE).
  * Usage : node --env-file=.env --import tsx scripts/seed.ts
  * Idempotent : peut être relancé sans dupliquer (upserts).
  * ADMIN_PASSWORD (env) : mot de passe du compte admin créé.
+ *
+ * Concept : le site est celui d'UN médecin (le client). Il n'y a qu'un
+ * praticien, un lieu, et une présentation de cabinet éditable en back-office.
  */
 import { eq, sql } from 'drizzle-orm'
 import bcrypt from 'bcryptjs'
@@ -28,29 +31,22 @@ async function main() {
   console.log('→ Référentiels…')
   const specialtyRows = await db
     .insert(schema.specialties)
-    .values([
-      { name: 'Médecine générale', description: 'Suivi de santé général, certificats, vaccins.' },
-      { name: 'Cardiologie', description: 'Cœur et vaisseaux.' },
-      { name: 'Dermatologie', description: 'Peau, cheveux et ongles.' },
-      { name: 'Pédiatrie', description: 'Santé des enfants.' },
-      { name: 'Gynécologie', description: 'Suivi gynécologique.' },
-      { name: 'Ophtalmologie', description: 'Vision et yeux.' },
-    ])
+    .values([{ name: 'Médecine générale', description: 'Suivi de santé général, certificats, vaccins.' }])
     .onConflictDoNothing()
     .returning()
-  const allSpecialties = specialtyRows.length > 0 ? specialtyRows : await db.select().from(schema.specialties)
-  const spec = (name: string) => allSpecialties.find((s) => s.name === name)!
+  const generaliste = specialtyRows[0] ?? (await db.select().from(schema.specialties).where(eq(schema.specialties.name, 'Médecine générale')))[0]!
 
-  const locationRows = await db
+  const [location] = await db
     .insert(schema.locations)
-    .values([
-      { name: 'Cabinet central', address: 'Avenue Steinmetz', city: 'Cotonou', phone: '+229 21 00 00 01' },
-      { name: 'Antenne Haie Vive', address: 'Rue de la Marina', city: 'Cotonou', phone: '+229 21 00 00 02' },
-    ])
+    .values({
+      name: 'Cabinet médical',
+      address: 'Avenue Steinmetz',
+      city: 'Cotonou',
+      phone: '+229 21 00 00 01',
+    })
     .onConflictDoNothing()
     .returning()
-  const allLocations = locationRows.length > 0 ? locationRows : await db.select().from(schema.locations)
-  const loc = (name: string) => allLocations.find((l) => l.name === name)!
+  const lieu = location ?? (await db.select().from(schema.locations).where(eq(schema.locations.name, 'Cabinet médical')))[0]!
 
   console.log('→ Motifs de consultation…')
   await db
@@ -60,6 +56,8 @@ async function main() {
       { label: 'Consultation de suivi', durationMinutes: 20 },
       { label: 'Première consultation', durationMinutes: 45 },
       { label: 'Contrôle de tension', durationMinutes: 15 },
+      { label: 'Certificat médical', durationMinutes: 15 },
+      { label: 'Vaccination', durationMinutes: 15 },
     ])
     .onConflictDoNothing()
 
@@ -79,6 +77,7 @@ async function main() {
     })
     .onConflictDoUpdate({ target: schema.users.email, set: { role: 'ADMIN' } })
     .returning()
+  void admin
 
   const [secretary] = await db
     .insert(schema.users)
@@ -94,57 +93,76 @@ async function main() {
     .returning()
   void secretary
 
-  const doctorDefs = [
-    { email: 'dr.kponou@medical-guest.dev', firstName: 'Rachidi', lastName: 'Kponou', specialty: 'Médecine générale', location: 'Cabinet central', fee: 5000, bio: 'Médecin généraliste, 15 ans d\'expérience en soins primaires et médecine du travail.' },
-    { email: 'dr.adjovi@medical-guest.dev', firstName: 'Mireille', lastName: 'Adjovi', specialty: 'Cardiologie', location: 'Cabinet central', fee: 12000, bio: 'Cardiologue, spécialiste des bilans cardiovasculaires et du suivi de l\'hypertension.' },
-    { email: 'dr.dossou@medical-guest.dev', firstName: 'Kossi', lastName: 'Dossou', specialty: 'Dermatologie', location: 'Antenne Haie Vive', fee: 10000, bio: 'Dermatologue, acné, eczéma et dépistage des grains de beauté.' },
-    { email: 'dr.agnon@medical-guest.dev', firstName: 'Claire', lastName: 'Agnon', specialty: 'Pédiatrie', location: 'Antenne Haie Vive', fee: 8000, bio: 'Pédiatre, suivi des nourrissons et des enfants, vaccination.' },
-  ]
+  console.log('→ Le médecin du cabinet (LE client)…')
+  const [doctorUser] = await db
+    .insert(schema.users)
+    .values({
+      email: 'dr.kponou@medical-guest.dev',
+      passwordHash: demoPassword,
+      role: 'MEDECIN',
+      firstName: 'Rachidi',
+      lastName: 'Kponou',
+      emailVerifiedAt: new Date(),
+    })
+    .onConflictDoUpdate({ target: schema.users.email, set: { role: 'MEDECIN' } })
+    .returning()
 
-  for (const [index, def] of doctorDefs.entries()) {
-    const [user] = await db
-      .insert(schema.users)
-      .values({
-        email: def.email,
-        passwordHash: demoPassword,
-        role: 'MEDECIN',
-        firstName: def.firstName,
-        lastName: def.lastName,
-        emailVerifiedAt: new Date(),
+  const [existingDoctor] = await db.select().from(schema.doctors).where(eq(schema.doctors.userId, doctorUser!.id)).limit(1)
+  let doctorId: number
+  if (existingDoctor) {
+    await db
+      .update(schema.doctors)
+      .set({
+        specialtyId: generaliste.id,
+        locationId: lieu.id,
+        biography:
+          'Médecin généraliste depuis 15 ans, j\'accompagne les familles du quartier pour les soins courants, le suivi des maladies chroniques (tension, diabète), les certificats médicaux et la vaccination. Consultation sur rendez-vous, à l\'heure.',
+        registrationNumber: 'RB-012345',
+        defaultDurationMinutes: 30,
+        consultationFeeCents: 5000,
+        active: true,
       })
-      .onConflictDoUpdate({ target: schema.users.email, set: { role: 'MEDECIN' } })
-      .returning()
-
-    const [doctor] = await db
+      .where(eq(schema.doctors.id, existingDoctor.id))
+    doctorId = existingDoctor.id
+  } else {
+    const [created] = await db
       .insert(schema.doctors)
       .values({
-        userId: user!.id,
-        specialtyId: spec(def.specialty).id,
-        locationId: loc(def.location).id,
-        biography: def.bio,
+        userId: doctorUser!.id,
+        specialtyId: generaliste.id,
+        locationId: lieu.id,
+        biography:
+          'Médecin généraliste depuis 15 ans, j\'accompagne les familles du quartier pour les soins courants, le suivi des maladies chroniques (tension, diabète), les certificats médicaux et la vaccination. Consultation sur rendez-vous, à l\'heure.',
+        registrationNumber: 'RB-012345',
         defaultDurationMinutes: 30,
-        consultationFeeCents: def.fee,
+        consultationFeeCents: 5000,
       })
-      .onConflictDoNothing()
       .returning()
-
-    if (doctor) {
-      // horaires hebdo variés
-      const schedules = index % 2 === 0
-        ? [
-            { weekday: 1, startTime: '08:00', endTime: '12:00' },
-            { weekday: 1, startTime: '15:00', endTime: '18:00' },
-            { weekday: 3, startTime: '08:00', endTime: '12:00' },
-            { weekday: 5, startTime: '08:00', endTime: '14:00' },
-          ]
-        : [
-            { weekday: 2, startTime: '09:00', endTime: '13:00' },
-            { weekday: 4, startTime: '09:00', endTime: '13:00' },
-            { weekday: 6, startTime: '09:00', endTime: '12:00' },
-          ]
-      await db.insert(schema.doctorSchedules).values(schedules.map((s) => ({ ...s, doctorId: doctor.id }))).onConflictDoNothing()
-    }
+    doctorId = created!.id
   }
+
+  // horaires hebdo : lun/mer matin + après-midi, ven matin
+  const schedules = [
+    { weekday: 1, startTime: '08:00', endTime: '12:00' },
+    { weekday: 1, startTime: '15:00', endTime: '18:00' },
+    { weekday: 3, startTime: '08:00', endTime: '12:00' },
+    { weekday: 3, startTime: '15:00', endTime: '18:00' },
+    { weekday: 5, startTime: '08:00', endTime: '14:00' },
+  ]
+  await db.insert(schema.doctorSchedules).values(schedules.map((s) => ({ ...s, doctorId }))).onConflictDoNothing()
+
+  // présentation du cabinet (éditable par le médecin dans Référentiels → Cabinet)
+  await db
+    .insert(schema.settings)
+    .values({
+      key: 'cabinet',
+      value: JSON.stringify({
+        tagline: 'Médecine générale de proximité, à l\'heure et sans files d\'attente',
+        about:
+          'Le cabinet accueille les adultes comme les enfants pour les soins du quotidien : consultations, suivis de maladies chroniques, certificats, vaccinations et petites urgences du jour. Les rendez-vous se prennent en ligne en deux minutes ; vous êtes reçu à l\'heure convenue.',
+      }),
+    })
+    .onConflictDoUpdate({ target: schema.settings.key, set: { updatedAt: new Date() } })
 
   console.log('→ Patient de démonstration…')
   const [patientUser] = await db
@@ -171,11 +189,11 @@ async function main() {
   }
 
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(schema.doctors)
-  console.log(`✔ Terminé — ${count} praticien(s) en base.`)
-  console.log('  Admin :        admin@medical-guest.dev')
-  console.log('  Secrétariat :  secretariat@medical-guest.dev')
-  console.log('  Médecin :      dr.kponou@medical-guest.dev')
-  console.log('  Patient :      patient@medical-guest.dev')
+  console.log(`✔ Terminé — ${count} praticien(s) en base (concept : cabinet unique).`)
+  console.log('  Médecin (le client) : dr.kponou@medical-guest.dev')
+  console.log('  Secrétariat :        secretariat@medical-guest.dev')
+  console.log('  Admin :              admin@medical-guest.dev')
+  console.log('  Patient démo :       patient@medical-guest.dev')
   console.log(`  Mot de passe admin : ${adminPassword} (variable ADMIN_PASSWORD)`)
   console.log('  Mot de passe démo autres comptes : Demo-patient-2026!')
   await sqlClient.end()

@@ -17,7 +17,7 @@ const toneBorders = {
         <div
           v-for="toast in toasts"
           :key="toast.id"
-          :class="[toneBorders[toast.tone], 'pointer-events-auto rounded-carte border border-ardoise-200 border-l-4 bg-white p-3 shadow-pop']"
+          :class="[toneBorders[toast.tone], 'pointer-events-auto rounded-carte border border-ardoise-200 border-l-4 bg-panel p-3 shadow-pop']"
           role="status"
         >
           <div class="flex items-start justify-between gap-2">

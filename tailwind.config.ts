@@ -2,9 +2,10 @@ import type { Config } from 'tailwindcss'
 import defaultTheme from 'tailwindcss/defaultTheme'
 
 /**
- * Charte médicale (cahier des charges §9) — grammaire du design system Plume
- * d'Ombres (eyebrow/surface/ornament/tnum, échelles nommées) adaptée à un thème
- * clair professionnel : bleu médical profond, accent teal, fond neutre.
+ * Palette Tailwind mappée sur les variables CSS du design system
+ * (architecture Carrelfolio). Les échelles gardent leur sémantique d'usage
+ * (ardoise.900 = texte principal, ardoise.50 = surface de fond) mais
+ * suivent le thème sombre/clair automatiquement.
  */
 export default <Partial<Config>>{
   content: [
@@ -17,58 +18,55 @@ export default <Partial<Config>>{
   theme: {
     extend: {
       colors: {
-        // bleu médical primaire
-        primaire: {
-          50: '#f0f7fb',
-          100: '#dceef7',
-          200: '#bcdff0',
-          300: '#8cc6e2',
-          400: '#56a5cd',
-          500: '#3587b4',
-          600: '#256d97',
-          700: '#1e597d',
-          800: '#16608A',
-          900: '#123f59',
-        },
-        // accent teal
-        accent: {
-          50: '#eefaf9',
-          100: '#d5f2ef',
-          200: '#ade5e0',
-          300: '#79d1ca',
-          400: '#45b5ad',
-          500: '#2aa7a0',
-          600: '#21887f',
-          700: '#1e6c66',
-          800: '#1c5752',
-          900: '#1a4844',
-        },
-        // surfaces et textes ardoise
         ardoise: {
-          50: '#f7fafc',
-          100: '#f0f4f8',
-          200: '#d9e2ec',
-          300: '#bcccdc',
-          400: '#9fb3c8',
-          500: '#829ab1',
-          600: '#627d98',
-          700: '#486581',
-          800: '#334e68',
-          900: '#102a43',
+          50: 'var(--bg)',
+          100: 'color-mix(in srgb, var(--bg) 78%, var(--panel))',
+          200: 'var(--line-soft)',
+          300: 'var(--line)',
+          400: 'var(--muted)',
+          500: 'var(--muted)',
+          600: 'var(--muted)',
+          700: 'var(--muted)',
+          800: 'var(--text)',
+          900: 'var(--text)',
         },
-        succes: '#2f9e6e',
-        attention: '#d9862f',
-        erreur: '#c9403a',
-        info: '#3b82c4',
+        primaire: {
+          50: 'rgba(31, 216, 200, 0.08)',
+          100: 'rgba(31, 216, 200, 0.14)',
+          200: 'var(--line)',
+          300: 'var(--line)',
+          400: 'var(--accent-soft)',
+          500: 'var(--accent-soft)',
+          600: 'var(--accent)',
+          700: 'var(--accent)',
+          800: 'var(--accent)',
+          900: 'var(--accent)',
+        },
+        accent: {
+          50: 'rgba(91, 140, 255, 0.1)',
+          100: 'rgba(91, 140, 255, 0.16)',
+          200: 'var(--line-second)',
+          300: 'var(--line-second)',
+          400: 'var(--second)',
+          500: 'var(--second)',
+          600: 'var(--second)',
+          700: 'var(--second)',
+          800: 'var(--second)',
+          900: 'var(--second)',
+        },
+        panel: 'var(--panel)',
+        succes: 'var(--green)',
+        attention: 'var(--warn)',
+        erreur: 'var(--danger)',
+        info: 'var(--second)',
       },
       fontFamily: {
         sans: ['Inter', ...defaultTheme.fontFamily.sans],
-        display: ['Inter', ...defaultTheme.fontFamily.sans],
+        mono: ['SFMono-Regular', 'Consolas', 'monospace'],
       },
       boxShadow: {
-        carte: '0 1px 2px rgb(16 42 67 / 0.06), 0 1px 3px rgb(16 42 67 / 0.09)',
-        'carte-hover': '0 4px 12px rgb(16 42 67 / 0.12)',
-        pop: '0 8px 24px rgb(16 42 67 / 0.16)',
+        carte: 'var(--shadow)',
+        'carte-hover': '0 24px 56px rgba(0, 0, 0, 0.34), 0 0 32px rgba(31, 216, 200, 0.14)',
       },
       borderRadius: {
         carte: '12px',
